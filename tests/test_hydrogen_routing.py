@@ -201,7 +201,7 @@ class TestHydrogenCatalogPricingAndEffort(unittest.TestCase):
         self.assertIsNone(e7)
 
     def test_xhigh_reasoning_effort_and_clamping(self):
-        """Verify validate_reasoning_effort allows xhigh on Hydrogen and applies clamping on Carbon/Argon."""
+        """Verify validate_reasoning_effort allows xhigh on Hydrogen/Neon (and legacy Argon alias) and clamps Carbon."""
         self.assertIn("xhigh", VALID_REASONING_EFFORTS)
 
         # Gemini 4 Hydrogen supports xhigh natively
@@ -214,23 +214,23 @@ class TestHydrogenCatalogPricingAndEffort(unittest.TestCase):
         self.assertTrue(valid)
         self.assertEqual(norm, "xhigh")
 
-        # Carbon & Argon without clamp -> False
+        # Carbon without clamp -> False; legacy Argon normalizes to Neon (which supports xhigh natively)
         valid, norm = validate_reasoning_effort("gemini-4-carbon", "xhigh", clamp=False)
         self.assertFalse(valid)
         self.assertIsNone(norm)
 
         valid, norm = validate_reasoning_effort("gemini-4-argon", "xhigh", clamp=False)
-        self.assertFalse(valid)
-        self.assertIsNone(norm)
+        self.assertTrue(valid)
+        self.assertEqual(norm, "xhigh")
 
-        # Carbon & Argon with clamp=True -> clamped to 'high'
+        # Carbon with clamp=True -> clamped to 'high'; legacy Argon -> 'xhigh' via Neon
         valid, norm = validate_reasoning_effort("gemini-4-carbon", "xhigh", clamp=True)
         self.assertTrue(valid)
         self.assertEqual(norm, "high")
 
         valid, norm = validate_reasoning_effort("gemini-4-argon", "xhigh", clamp=True)
         self.assertTrue(valid)
-        self.assertEqual(norm, "high")
+        self.assertEqual(norm, "xhigh")
 
         # Flash models do not support reasoning efforts
         valid, norm = validate_reasoning_effort("gemini-3.8-flash", "xhigh", clamp=True)

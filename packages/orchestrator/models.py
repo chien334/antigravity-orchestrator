@@ -74,6 +74,14 @@ MODEL_REGISTRY: dict[str, dict] = {
             "gemini-4-neon-medium",
             "gemini-4-neon-high",
             "gemini-4-neon-xhigh",
+            # Legacy Gemini 4 Argon aliases mapped to Neon for SQLite compatibility
+            "argon",
+            "pro",
+            "gemini-4-argon",
+            "gemini-4-argon-preview",
+            "gemini-1.5-pro",
+            "gemini-pro-orchestrator-argon",
+            "orchestrator-argon",
         ],
         "display_name": "Gemini 4 Neon",
         "tier": "swe_frontier",
@@ -104,36 +112,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         ],
     },
 
-    # 3. Tier 2 (Legacy): Gemini 4 Argon (Deep Reasoning)
-    "gemini-4-argon": {
-        "canonical_name": "gemini-4-argon",
-        "aliases": [
-            "argon",
-            "pro",
-            "gemini-4-argon-preview",
-            "gemini-1.5-pro",
-            "gemini-pro-orchestrator-argon",
-            "orchestrator-argon",
-        ],
-        "display_name": "Gemini 4 Argon",
-        "tier": "deep_reasoning",
-        "legacy": True,
-        "description": "Legacy deep reasoning tier superseded by Gemini 4 Neon in SWE workflows",
-        "rates": {"in": 1.25, "out": 5.00, "cache": 0.3125},
-        "supported_reasoning_efforts": ["low", "medium", "high"],
-        "default_reasoning_effort": "medium",
-        "max_context_tokens": 1_048_576,
-        "ui_badge": {
-            "bg": "bg-indigo-950/60",
-            "border": "border-indigo-500/40",
-            "text": "text-indigo-300",
-            "dot": "bg-indigo-400",
-            "label": "Gemini 4 Argon",
-        },
-        "target_personas": ["task-planner", "code-reviewer", "orchestrator"],
-    },
-
-    # 4. Tier 3: Gemini 4 Hydrogen (High-Throughput Workhorse)
+    # 3. Tier 3: Gemini 4 Hydrogen (High-Throughput Workhorse)
     "gemini-4-hydrogen": {
         "canonical_name": "gemini-4-hydrogen",
         "aliases": [
@@ -169,7 +148,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         ],
     },
 
-    # 5. Tier 4: Gemini 3.8 Flash (Cost-Efficient)
+    # 4. Tier 4: Gemini 3.8 Flash (Cost-Efficient)
     "gemini-3.8-flash": {
         "canonical_name": "gemini-3.8-flash",
         "aliases": [
@@ -197,7 +176,7 @@ MODEL_REGISTRY: dict[str, dict] = {
         "target_personas": ["code-simplifier", "doc-generator", "observability"],
     },
 
-    # 6. Tier 5 (Deprecated): Gemini 3.8 Flash-Lite (Retained for SQLite Backward Compatibility)
+    # 5. Tier 5 (Deprecated): Gemini 3.8 Flash-Lite (Retained for SQLite Backward Compatibility)
     "gemini-3.8-flash-lite": {
         "canonical_name": "gemini-3.8-flash-lite",
         "aliases": ["flash_lite", "flash-lite", "gemini-flash-lite"],
@@ -303,12 +282,13 @@ PRICING_TABLE: dict[str, dict] = {
     "gemini-neco": MODEL_REGISTRY["gemini-4-neon"]["rates"],
     "gemini-4-neco": MODEL_REGISTRY["gemini-4-neon"]["rates"],
     "gemini-4-neco-preview": MODEL_REGISTRY["gemini-4-neon"]["rates"],
-    "argon": MODEL_REGISTRY["gemini-4-argon"]["rates"],
-    "pro": MODEL_REGISTRY["gemini-4-argon"]["rates"],
-    "gemini-4-argon": MODEL_REGISTRY["gemini-4-argon"]["rates"],
-    "gemini-1.5-pro": MODEL_REGISTRY["gemini-4-argon"]["rates"],
-    "gemini-pro-orchestrator-argon": MODEL_REGISTRY["gemini-4-argon"]["rates"],
-    "orchestrator-argon": MODEL_REGISTRY["gemini-4-argon"]["rates"],
+    "argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "pro": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "gemini-4-argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "gemini-4-argon-preview": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "gemini-1.5-pro": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "gemini-pro-orchestrator-argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
+    "orchestrator-argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
     "hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
     "gemini-4-hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
     "gemini-hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
@@ -478,7 +458,7 @@ def validate_reasoning_effort(model: str | None, effort: str | None, clamp: bool
     """
     Validate reasoning effort for a model.
     'xhigh' is natively allowed on gemini-4-neon and gemini-4-hydrogen.
-    For Carbon and Argon:
+    For Carbon:
       - If clamp=True: clamps 'xhigh' -> 'high'.
       - If clamp=False: returns (False, None) for 'xhigh' on models not supporting it.
     Returns (is_valid, normalized_effort).
@@ -495,8 +475,8 @@ def validate_reasoning_effort(model: str | None, effort: str | None, clamp: bool
     if clean_effort in supported:
         return True, clean_effort
 
-    # Clamping policy for Carbon & Argon when xhigh is supplied
-    if clean_effort == "xhigh" and clamp and canon in ("gemini-4-carbon", "gemini-4-argon"):
+    # Clamping policy for Carbon when xhigh is supplied
+    if clean_effort == "xhigh" and clamp and canon in ("gemini-4-carbon",):
         return True, "high"
 
     return False, None

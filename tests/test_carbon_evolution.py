@@ -299,6 +299,8 @@ class TestLegacySQLiteMigration(unittest.TestCase):
         self.assertEqual(t1["task_id"], "LEGACY-01")
         self.assertEqual(t1["agent_type"], "spec-engineer")
         self.assertEqual(t1["model"], "gemini-4-argon")
+        self.assertGreater(t1["cost"]["usd"], 0.0)
+        self.assertGreater(t1["cost"]["vnd"], 0)
         self.assertEqual(t1["status"], "completed")
         self.assertEqual(t1["progress"], 100)
         self.assertEqual(t1["scope"], "Legacy System Specification")
@@ -410,6 +412,8 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("application/json", content_type)
         self.assertEqual(data["status"], "ok")
+        self.assertEqual(len(data["models"]), 5)
+        self.assertNotIn("gemini-4-argon", data["models"])
         self.assertIn("gemini-4-carbon", data["models"])
         carbon = data["models"]["gemini-4-carbon"]
         self.assertEqual(carbon["canonical_name"], "gemini-4-carbon")
@@ -672,8 +676,11 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertGreater(carbon["cost_usd"], 0.0)
         self.assertGreater(carbon["saved_usd"], 0.0)
 
-        argon = models["gemini-4-argon"]
-        self.assertEqual(argon["task_count"], 1)
+        self.assertNotIn("gemini-4-argon", models)
+        neon = models["gemini-4-neon"]
+        self.assertEqual(neon["task_count"], 1)
+        self.assertGreater(neon["cost_usd"], 0.0)
+        self.assertGreater(neon["cost_vnd"], 0)
 
         flash = models["gemini-3.8-flash"]
         self.assertEqual(flash["task_count"], 1)

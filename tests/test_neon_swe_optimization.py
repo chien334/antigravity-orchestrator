@@ -54,7 +54,8 @@ class TestNeonCatalogPricingAndAliases(unittest.TestCase):
 
     def test_neon_model_registration(self):
         """Verify gemini-4-neon registration in MODEL_REGISTRY with SWE Frontier metadata."""
-        self.assertEqual(len(MODEL_REGISTRY), 6)
+        self.assertEqual(len(MODEL_REGISTRY), 5)
+        self.assertNotIn("gemini-4-argon", MODEL_REGISTRY)
         self.assertIn("gemini-4-neon", MODEL_REGISTRY)
 
         meta = MODEL_REGISTRY["gemini-4-neon"]
@@ -98,10 +99,12 @@ class TestNeonCatalogPricingAndAliases(unittest.TestCase):
             self.assertEqual(normalize_model_name(alias), "gemini-4-neon", f"Failed alias: {alias}")
             self.assertEqual(resolve_model_id(alias), "gemini-4-neon", f"Failed resolve_model_id: {alias}")
 
-        # Ensure 'pro' substring in gemini-pro-orchestrator-neon does NOT match Argon!
+        # Legacy Argon aliases normalize cleanly to gemini-4-neon, and longest-pattern-first stays safe
         self.assertEqual(normalize_model_name("gemini-pro-orchestrator-neon"), "gemini-4-neon")
         self.assertEqual(normalize_model_name("gemini-pro-orchestrator"), "gemini-4-carbon")
-        self.assertEqual(normalize_model_name("gemini-pro-orchestrator-argon"), "gemini-4-argon")
+        self.assertEqual(normalize_model_name("gemini-4-argon"), "gemini-4-neon")
+        self.assertEqual(normalize_model_name("argon"), "gemini-4-neon")
+        self.assertEqual(normalize_model_name("gemini-pro-orchestrator-argon"), "gemini-4-neon")
 
         # Default / unknown fallback normalizes to gemini-4-neon
         self.assertEqual(normalize_model_name(None), "gemini-4-neon")
@@ -133,10 +136,10 @@ class TestNeonCatalogPricingAndAliases(unittest.TestCase):
         self.assertFalse(valid_bad)
         self.assertIsNone(norm_bad)
 
-        # Carbon & Argon still clamp xhigh -> high only when clamp=True
+        # Carbon still clamps xhigh -> high only when clamp=True; legacy Argon normalizes to Neon (native xhigh)
         self.assertEqual(validate_reasoning_effort("gemini-4-carbon", "xhigh", clamp=False), (False, None))
         self.assertEqual(validate_reasoning_effort("gemini-4-carbon", "xhigh", clamp=True), (True, "high"))
-        self.assertEqual(validate_reasoning_effort("gemini-4-argon", "xhigh", clamp=True), (True, "high"))
+        self.assertEqual(validate_reasoning_effort("gemini-4-argon", "xhigh", clamp=True), (True, "xhigh"))
 
     def test_neon_pricing_table_and_cost_math_usd_and_vnd(self):
         """Verify $3.00 in / $15.00 out / $0.15 cache read (95% discount) USD & VND math."""
@@ -395,7 +398,8 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         """Verify GET /api/models, POST /api/tasks normalization & costs, analytics, and audit export."""
         st, _, models_res = self._get("/api/models")
         self.assertEqual(st, 200)
-        self.assertEqual(len(models_res["models"]), 6)
+        self.assertEqual(len(models_res["models"]), 5)
+        self.assertNotIn("gemini-4-argon", models_res["models"])
         self.assertIn("gemini-4-neon", models_res["models"])
         neon_meta = models_res["models"]["gemini-4-neon"]
         self.assertEqual(neon_meta["rates"], {"in": 3.00, "out": 15.00, "cache": 0.15})
@@ -517,6 +521,9 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         self.assertIn('id="bar-neon"', html)
         self.assertIn('id="legend-neon"', html)
         self.assertIn('<option value="neon">', html)
+        self.assertNotIn("Gemini 4 Argon", html)
+        self.assertNotIn('<option value="argon">', html)
+        self.assertNotIn('id="bar-argon"', html)
 
         # Badge precedence inside getModelBadge(): m.includes('neon') MUST precede m.includes('argon')
         fn_start = html.find("function getModelBadge")

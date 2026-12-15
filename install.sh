@@ -122,8 +122,12 @@ chmod +x "$GLOBAL_TOOLS_DIR/"*.py
 if [[ -f "$SCRIPT_DIR/packages/orchestrator/requirements.txt" ]]; then
     cp "$SCRIPT_DIR/packages/orchestrator/requirements.txt" "$GLOBAL_TOOLS_DIR/"
 fi
+if [[ -d "$SCRIPT_DIR/packages/orchestrator/rules" ]]; then
+    mkdir -p "$GLOBAL_TOOLS_DIR/rules"
+    cp -r "$SCRIPT_DIR/packages/orchestrator/rules/"* "$GLOBAL_TOOLS_DIR/rules/"
+fi
 echo -e "    -> Installed Orchestrator Modules: (__init__.py, models.py, router.py, desktop_worker.py, dashboard.py, server.py, client.py)"
-PYTHONPATH="$GLOBAL_TOOLS_DIR" python3 -c "import models, router, desktop_worker, dashboard, server, client" 2>/dev/null || {
+PYTHONPATH="$GLOBAL_TOOLS_DIR" python3 -c "import models, router, desktop_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 5 and 'gemini-4-argon' not in models.MODEL_REGISTRY" 2>/dev/null || {
     echo -e "${RED}[X] Failed to verify orchestrator & desktop_worker module imports in $GLOBAL_TOOLS_DIR.${NC}"
     exit 1
 }
@@ -139,6 +143,11 @@ TARGET_DIR="${1:-.}"
 sync_target_workspace() {
     local target_path="$1"
     local dest_dir="$(cd "$target_path" && pwd)"
+    local is_external_git=0
+    if [[ "$dest_dir" != "$SCRIPT_DIR" ]] && git -C "$dest_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        is_external_git=1
+    fi
+
     echo -e "    Targeting workspace: ${BOLD}${dest_dir}${NC}"
     mkdir -p "$dest_dir/.agents/skills" \
              "$dest_dir/.agents/workflows" \
@@ -151,20 +160,55 @@ sync_target_workspace() {
              "$dest_dir/docs/reviews" \
              "$dest_dir/docs/security"
 
+    local skipped_skills=0
     for skill_dir in "$SCRIPT_DIR/packages/skills/"*; do
         if [[ -d "$skill_dir" ]]; then
             sname=$(basename "$skill_dir")
+            if [[ $is_external_git -eq 1 ]] && git -C "$dest_dir" ls-files --error-unmatch ".agents/skills/$sname/SKILL.md" >/dev/null 2>&1; then
+                skipped_skills=$((skipped_skills + 1))
+                continue
+            fi
             mkdir -p "$dest_dir/.agents/skills/$sname"
             cp -r "$skill_dir/"* "$dest_dir/.agents/skills/$sname/"
         fi
     done
-    cp "$SCRIPT_DIR/packages/workflows/"*.md "$dest_dir/.agents/workflows/"
+    if [[ $skipped_skills -gt 0 ]]; then
+        echo -e "    -> Preserved ${skipped_skills} git-tracked project-customized skills in $dest_dir/.agents/skills/"
+    fi
+
+    local skipped_workflows=0
+    for wf in "$SCRIPT_DIR/packages/workflows/"*.md; do
+        local wname
+        wname=$(basename "$wf")
+        if [[ $is_external_git -eq 1 ]] && git -C "$dest_dir" ls-files --error-unmatch ".agents/workflows/$wname" >/dev/null 2>&1; then
+            skipped_workflows=$((skipped_workflows + 1))
+            continue
+        fi
+        cp "$wf" "$dest_dir/.agents/workflows/"
+    done
+    if [[ $skipped_workflows -gt 0 ]]; then
+        echo -e "    -> Preserved ${skipped_workflows} git-tracked project-customized workflows in $dest_dir/.agents/workflows/"
+    fi
+
     cp "$SCRIPT_DIR/packages/commands/orchestrator.toml" "$dest_dir/.gemini/commands/"
     cp "$SCRIPT_DIR/packages/orchestrator/"*.py "$dest_dir/tools/orchestrator/"
     chmod +x "$dest_dir/tools/orchestrator/"*.py
+    if [[ -d "$SCRIPT_DIR/packages/orchestrator/rules" ]]; then
+        mkdir -p "$dest_dir/tools/orchestrator/rules"
+        cp -r "$SCRIPT_DIR/packages/orchestrator/rules/"* "$dest_dir/tools/orchestrator/rules/"
+    fi
     if [[ -f "$SCRIPT_DIR/packages/rules/GEMINI.md" ]]; then
-        cp "$SCRIPT_DIR/packages/rules/GEMINI.md" "$dest_dir/GEMINI.md"
-        echo -e "    -> Installed GEMINI.md multi-agent workflow rules into workspace root."
+        if [[ "$dest_dir" == "$SCRIPT_DIR" ]]; then
+            cp "$SCRIPT_DIR/packages/rules/GEMINI.md" "$dest_dir/GEMINI.md"
+            echo -e "    -> Synced GEMINI.md multi-agent workflow rules into repository root."
+        elif [[ -f "$dest_dir/GEMINI.md" ]]; then
+            echo -e "    -> Preserved existing workspace GEMINI.md (skipping overwrite)."
+        elif [[ -f "$dest_dir/AGENTS.md" ]]; then
+            echo -e "    -> Workspace uses AGENTS.md; skipped creating GEMINI.md to avoid clutter."
+        else
+            cp "$SCRIPT_DIR/packages/rules/GEMINI.md" "$dest_dir/GEMINI.md"
+            echo -e "    -> Installed GEMINI.md multi-agent workflow rules into workspace root."
+        fi
     fi
     echo -e "${GREEN}[✓] Workspace synced: ${dest_dir}${NC}"
 }

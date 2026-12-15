@@ -188,7 +188,7 @@ def _recommend_api_model(
     """Compute pure API fleet recommendation (Rules 3, 5 micro-tier, 4 bounded worker, 5 fallback)."""
     # =========================================================================
     # RULE 3: SWE BRAIN, ARCHITECTURE, REVIEW, DEBUGGING & MULTI-FILE REFACTORS
-    # Gemini 4 Neon replaces Argon & daily non-security Carbon!
+    # Gemini 4 Neon is the primary SWE workhorse (daily non-security alternative to Carbon).
     # =========================================================================
     is_rule3_agent = agent in (
         "orchestrator",
