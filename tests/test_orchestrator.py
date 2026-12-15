@@ -117,7 +117,7 @@ class TestDashboardAndREST(OrchestratorTestBase):
             task = data.get("task", {})
             self.assertEqual(task.get("task_id"), "TASK-01")
             self.assertEqual(task.get("agent_type"), "builder")
-            self.assertEqual(task.get("model"), "gemini-4-argon")
+            self.assertEqual(task.get("model"), "gemini-4-neon")
             self.assertEqual(task.get("complexity"), "high")
             self.assertEqual(task.get("parallel_group"), "BUILD-PARALLEL")
             self.assertEqual(task.get("depends_on"), ["TASK-PRE-01"])
@@ -266,12 +266,12 @@ class TestDashboardAndREST(OrchestratorTestBase):
         self.assertEqual(len(state["logs"]), 0)
 
     def test_cost_calculation_and_currency_conversion(self):
-        """Verify token cost calculation for Argon (Pro) and Flash tiers with Context Cache savings."""
-        # 1. Argon task: 1,000,000 in, 100,000 out, 2,000,000 cache
-        # Argon in = $1.25/M, out = $5.00/M, cache = $0.3125/M
-        # Cost = 1*1.25 + 0.1*5.00 + 2*0.3125 = 1.25 + 0.50 + 0.625 = $2.375
-        # Baseline = (1+2)*1.25 + 0.50 = 3.75 + 0.50 = $4.25
-        # Savings = $4.25 - $2.375 = $1.875
+        """Verify legacy Argon alias normalizes to Neon and computes exact Neon USD/VND costs with Context Cache savings."""
+        # 1. Legacy Argon alias -> Neon task: 1,000,000 in, 100,000 out, 2,000,000 cache
+        # Neon in = $3.00/M, out = $15.00/M, cache = $0.15/M
+        # Cost = 1*3.00 + 0.1*15.00 + 2*0.15 = 3.00 + 1.50 + 0.30 = $4.80
+        # Baseline = (1+2)*3.00 + 1.50 = 9.00 + 1.50 = $10.50
+        # Savings = $10.50 - $4.80 = $5.70
         task_payload = {
             "task_id": "TASK-COST-ARGON",
             "agent_type": "builder",
@@ -290,20 +290,21 @@ class TestDashboardAndREST(OrchestratorTestBase):
         with urllib.request.urlopen(req, timeout=5) as response:
             self.assertEqual(response.status, 200)
             data = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(data["task"]["model"], "gemini-4-neon")
             cost = data["task"]["cost"]
-            self.assertAlmostEqual(cost["usd"], 2.375, places=3)
-            self.assertAlmostEqual(cost["saved_usd"], 1.875, places=3)
-            self.assertEqual(cost["vnd"], round(2.375 * 25400))
-            self.assertEqual(cost["saved_vnd"], round(1.875 * 25400))
+            self.assertAlmostEqual(cost["usd"], 4.80, places=3)
+            self.assertAlmostEqual(cost["saved_usd"], 5.70, places=3)
+            self.assertEqual(cost["vnd"], round(4.80 * 25400))
+            self.assertEqual(cost["saved_vnd"], round(5.70 * 25400))
 
         # Check aggregated metrics in state
         req = urllib.request.Request(f"{BASE_URL}/api/state", method="GET")
         with urllib.request.urlopen(req, timeout=5) as response:
             state = json.loads(response.read().decode("utf-8"))
             metrics = state["metrics"]
-            self.assertAlmostEqual(metrics["total_cost_usd"], 2.375, places=3)
-            self.assertEqual(metrics["total_cost_vnd"], round(2.375 * 25400))
-            self.assertAlmostEqual(metrics["total_saved_usd"], 1.875, places=3)
+            self.assertAlmostEqual(metrics["total_cost_usd"], 4.80, places=3)
+            self.assertEqual(metrics["total_cost_vnd"], round(4.80 * 25400))
+            self.assertAlmostEqual(metrics["total_saved_usd"], 5.70, places=3)
 
     def test_kill_task_endpoint_and_client(self):
         """POST /api/tasks/kill stops a running task and records warning log."""
@@ -428,7 +429,7 @@ class TestOrchestratorClient(OrchestratorTestBase):
         data = json.loads(result.stdout)
         self.assertEqual(data.get("status"), "ok")
         self.assertEqual(data["task"]["task_id"], "TASK-CLI-01")
-        self.assertEqual(data["task"]["model"], "gemini-4-argon")
+        self.assertEqual(data["task"]["model"], "gemini-4-neon")
         self.assertEqual(data["task"]["complexity"], "high")
         self.assertEqual(data["task"]["parallel_group"], "AUDIT-FANOUT")
         self.assertEqual(data["task"]["depends_on"], ["TASK-01", "TASK-02"])
@@ -581,7 +582,7 @@ class TestSQLitePersistence(unittest.TestCase):
             t = state["tasks"][0]
             self.assertEqual(t["task_id"], "SQL-01")
             self.assertEqual(t["agent_type"], "security-auditor")
-            self.assertEqual(t["model"], "gemini-4-argon")
+            self.assertEqual(t["model"], "gemini-4-neon")
             self.assertEqual(t["complexity"], "high")
             self.assertEqual(t["status"], "completed")
             self.assertEqual(t["progress"], 100)

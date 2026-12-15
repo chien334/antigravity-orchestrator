@@ -2671,7 +2671,6 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="neon">Gemini 4 Neon</option>
               <option value="carbon">Gemini 4 Carbon</option>
               <option value="hydrogen">Gemini 4 Hydrogen</option>
-              <option value="argon">Gemini 4 Argon (Legacy)</option>
               <option value="flash">Gemini 3.8 Flash</option>
             </select>
           </div>
@@ -2997,8 +2996,8 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
       if (m.includes('hydrogen')) {
         return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-cyan-500/15 text-cyan-300 border-cyan-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>Gemini 4 Hydrogen</span>`;
       }
-      if (m.includes('argon') || m.includes('pro')) {
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-indigo-500/15 text-indigo-300 border-indigo-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">✦</span>Argon (Legacy)</span>`;
+      if (m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') {
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-rose-500/10 text-rose-300 border-rose-500/30 flex items-center gap-1 inline-flex" title="Legacy alias mapped to Gemini 4 Neon"><span class="text-[9px]">✦</span>Gemini 4 Neon (Legacy)</span>`;
       }
       if (m.includes('flash_lite') || m.includes('lite')) {
         return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-teal-500/15 text-teal-300 border-teal-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>Flash-Lite</span>`;
@@ -3194,10 +3193,9 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         if (statusFilter !== 'all' && t.status !== statusFilter) return false;
         if (modelFilter !== 'all') {
           const m = (t.model || '').toLowerCase();
-          if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco')) return false;
+          if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator') return false;
           if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
-          if (modelFilter === 'argon' && !m.includes('argon') && !(m.includes('pro') && !m.includes('neon') && m !== 'gemini-pro-orchestrator')) return false;
           if (modelFilter === 'flash' && !m.includes('flash')) return false;
         }
         if (search) {

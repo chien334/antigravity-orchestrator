@@ -512,7 +512,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="text-xs text-slate-400">1 USD = 25,400 VND Baseline</span>
           </div>
           <h2 class="text-lg font-bold text-white mt-1">Multi-Model Token Consumption &amp; Cache Savings Analytics</h2>
-          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), Argon, high-throughput Gemini 4 Hydrogen, Flash, and Flash-Lite tiers.</p>
+          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), high-throughput Gemini 4 Hydrogen, Flash, and Flash-Lite tiers.</p>
         </div>
         <div class="flex items-center space-x-2">
           <button onclick="refreshModelAnalytics()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center space-x-1.5 transition">
@@ -522,9 +522,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- 6-Model Comparative Cards Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4" id="model-analytics-cards">
-        <!-- Rendered dynamically: Carbon, Neon, Argon, Hydrogen, Flash, Flash-Lite -->
+      <!-- 5-Model Comparative Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4" id="model-analytics-cards">
+        <!-- Rendered dynamically: Carbon, Neon, Hydrogen, Flash, Flash-Lite -->
       </div>
 
       <!-- Total Spend Distribution Visual Progress Bar -->
@@ -536,7 +536,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden flex" id="spend-distribution-bar">
           <div id="bar-carbon" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%;" title="Carbon: $0.00"></div>
           <div id="bar-neon" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%; background-color: #f43f5e;" title="Neon: $0.00"></div>
-          <div id="bar-argon" class="bg-indigo-500 h-full transition-all duration-300" style="width: 0%;" title="Argon: $0.00"></div>
           <div id="bar-hydrogen" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%; background-color: #06b6d4;" title="Hydrogen: $0.00"></div>
           <div id="bar-flash" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%;" title="Flash: $0.00"></div>
           <div id="bar-lite" class="bg-slate-500 h-full transition-all duration-300" style="width: 0%;" title="Flash-Lite: $0.00"></div>
@@ -544,7 +543,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span><span class="text-emerald-300 font-mono text-[11px]" id="legend-carbon">Carbon: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-rose-500" style="background-color: #f43f5e;"></span><span class="text-rose-300 font-mono text-[11px]" id="legend-neon">Neon: $0.00 (0%)</span></div>
-          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-indigo-500"></span><span class="text-indigo-300 font-mono text-[11px]" id="legend-argon">Argon: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-cyan-500" style="background-color: #06b6d4;"></span><span class="text-cyan-300 font-mono text-[11px]" id="legend-hydrogen">Hydrogen: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-amber-500"></span><span class="text-amber-300 font-mono text-[11px]" id="legend-flash">Flash: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-slate-500"></span><span class="text-slate-300 font-mono text-[11px]" id="legend-lite">Flash-Lite: $0.00 (0%)</span></div>
@@ -693,7 +691,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="all">All Models</option>
               <option value="carbon">Gemini 4 Carbon (Frontier)</option>
               <option value="neon">Gemini 4 Neon (#1 SWE)</option>
-              <option value="argon">Gemini 4 Argon (Pro)</option>
               <option value="hydrogen">Gemini 4 Hydrogen (Ultra-Fast)</option>
               <option value="flash">Gemini 3.8 Flash</option>
               <option value="lite">Gemini 3.8 Flash-Lite</option>
@@ -1280,15 +1277,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         efforts: ['low', 'medium', 'high', 'xhigh'],
         desc: '#1 Coding Agent (58.6 AA, 65.2% Terminal-Bench, 95% cache savings) for orchestration, specs, planning, 5-axis reviews, and multi-file builds.'
       },
-      'gemini-4-argon': {
-        name: 'Gemini 4 Argon',
-        tier: 'deep_reasoning',
-        tag: 'High-Velocity Deep Reasoning',
-        rates: { in: 1.25, out: 5.00, cache: 0.3125 },
-        color: 'indigo',
-        efforts: ['low', 'medium', 'high'],
-        desc: 'Balanced deep reasoning engine for architecture, planning, and multi-axis code review.'
-      },
       'gemini-4-hydrogen': {
         name: 'Gemini 4 Hydrogen',
         tier: 'high_throughput',
@@ -1602,11 +1590,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="font-bold">✦ Gemini 4 Neon</span>
           </span>
         `;
-      } else if (m.includes('argon') || m.includes('pro')) {
+      } else if (m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') {
         badge = `
-          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-indigo-950/60 text-indigo-300 border-indigo-500/40 flex items-center gap-1.5 inline-flex">
-            <span class="text-[10px] text-indigo-400">✦</span>
-            <span>Gemini 4 Argon</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-rose-950/40 text-rose-300 border-rose-500/35 flex items-center gap-1.5 inline-flex" title="Legacy alias mapped to Gemini 4 Neon">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-400" style="background-color: #f43f5e;"></span>
+            <span class="font-bold">✦ Gemini 4 Neon</span>
+            <span class="text-[9px] px-1 rounded bg-slate-800 text-slate-400 border border-slate-700">legacy</span>
           </span>
         `;
       } else if (m.includes('hydrogen')) {
@@ -2100,8 +2089,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         let canon = 'gemini-4-neon';
         if (rawM.includes('desktop')) canon = 'gemini-desktop-app';
         else if (rawM.includes('carbon') || rawM === 'gemini-pro-orchestrator' || rawM === 'orchestrator-carbon') canon = 'gemini-4-carbon';
-        else if (rawM.includes('neon') || rawM.includes('neco')) canon = 'gemini-4-neon';
-        else if (rawM.includes('argon') || rawM.includes('pro')) canon = 'gemini-4-argon';
+        else if (rawM.includes('neon') || rawM.includes('neco') || rawM.includes('argon') || rawM.includes('pro')) canon = 'gemini-4-neon';
         else if (rawM.includes('hydrogen')) canon = 'gemini-4-hydrogen';
         else if (rawM.includes('flash-lite') || rawM.includes('lite')) canon = 'gemini-3.8-flash-lite';
         else if (rawM.includes('flash') || rawM.includes('3.8')) canon = 'gemini-3.8-flash';
@@ -2172,9 +2160,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           cardBorder = 'border-rose-500/50 bg-gradient-to-br from-rose-950/40 to-slate-900 shadow-lg shadow-rose-500/15';
           titleColor = 'text-rose-300';
           accentGlow = 'glow-neon';
-        } else if (key === 'gemini-4-argon') {
-          cardBorder = 'border-indigo-500/30 bg-gradient-to-br from-indigo-950/30 to-slate-900';
-          titleColor = 'text-indigo-300';
         } else if (key === 'gemini-4-hydrogen') {
           cardBorder = 'border-cyan-500/40 bg-gradient-to-br from-cyan-950/40 to-slate-900 shadow-lg shadow-cyan-500/10';
           titleColor = 'text-cyan-300';
@@ -2244,14 +2229,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       const cSpend = (models['gemini-4-carbon']?.cost_usd || 0);
       const nSpend = (models['gemini-4-neon']?.cost_usd || 0);
-      const aSpend = (models['gemini-4-argon']?.cost_usd || 0);
       const hSpend = (models['gemini-4-hydrogen']?.cost_usd || 0);
       const fSpend = (models['gemini-3.8-flash']?.cost_usd || 0);
       const lSpend = (models['gemini-3.8-flash-lite']?.cost_usd || 0);
 
       const cPct = totalSpend > 0 ? (cSpend / totalSpend * 100) : 0;
       const nPct = totalSpend > 0 ? (nSpend / totalSpend * 100) : 0;
-      const aPct = totalSpend > 0 ? (aSpend / totalSpend * 100) : 0;
       const hPct = totalSpend > 0 ? (hSpend / totalSpend * 100) : 0;
       const fPct = totalSpend > 0 ? (fSpend / totalSpend * 100) : 0;
       const lPct = totalSpend > 0 ? (lSpend / totalSpend * 100) : 0;
@@ -2260,8 +2243,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (barCarbon) barCarbon.style.width = `${cPct}%`;
       const barNeon = document.getElementById('bar-neon');
       if (barNeon) barNeon.style.width = `${nPct}%`;
-      const barArgon = document.getElementById('bar-argon');
-      if (barArgon) barArgon.style.width = `${aPct}%`;
       const barHydrogen = document.getElementById('bar-hydrogen');
       if (barHydrogen) barHydrogen.style.width = `${hPct}%`;
       const barFlash = document.getElementById('bar-flash');
@@ -2273,8 +2254,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (legCarbon) legCarbon.textContent = `Carbon: ${formatMoneyUSD(cSpend)} (${cPct.toFixed(1)}%)`;
       const legNeon = document.getElementById('legend-neon');
       if (legNeon) legNeon.textContent = `Neon: ${formatMoneyUSD(nSpend)} (${nPct.toFixed(1)}%)`;
-      const legArgon = document.getElementById('legend-argon');
-      if (legArgon) legArgon.textContent = `Argon: ${formatMoneyUSD(aSpend)} (${aPct.toFixed(1)}%)`;
       const legHydrogen = document.getElementById('legend-hydrogen');
       if (legHydrogen) legHydrogen.textContent = `Hydrogen: ${formatMoneyUSD(hSpend)} (${hPct.toFixed(1)}%)`;
       const legFlash = document.getElementById('legend-flash');
@@ -2320,8 +2299,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         if (modelFilter !== 'all') {
           const m = (t.model || '').toLowerCase();
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator' && m !== 'orchestrator-carbon') return false;
-          if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco')) return false;
-          if (modelFilter === 'argon' && !m.includes('argon') && !(m.includes('pro') && !m.includes('neon') && m !== 'gemini-pro-orchestrator')) return false;
+          if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
           if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
           if (modelFilter === 'flash' && (!m.includes('flash') || m.includes('lite'))) return false;
           if (modelFilter === 'lite' && !m.includes('lite')) return false;
@@ -2500,7 +2478,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
       md.push("");
       md.push("## 2. Compliance & Verification Signatures");
-      md.push("- **Model Taxonomy**: Verified Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Argon, Hydrogen, Flash, Flash-Lite pricing.");
+      md.push("- **Model Taxonomy**: Verified Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Hydrogen, Flash, Flash-Lite pricing.");
       md.push("- **Disjoint Scope Verification**: Verified non-overlapping parallel builder workspaces.");
       md.push("- **Mission Status**: PASS (Automated Audit Signoff)");
       md.push("");

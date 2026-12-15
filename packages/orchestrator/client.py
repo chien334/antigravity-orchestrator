@@ -977,7 +977,7 @@ def main():
         help=(
             "Assigned Model (e.g. gemini-4-neon, neon, gemini-pro-orchestrator-neon, "
             "gemini-4-carbon, carbon, gemini-4-hydrogen, hydrogen, "
-            "gemini-4-argon, pro, gemini-3.8-flash, flash, flash_lite)"
+            "gemini-3.8-flash, flash, gemini-desktop-app)"
         ),
     )
     update_parser.add_argument(
