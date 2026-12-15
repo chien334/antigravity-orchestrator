@@ -6,7 +6,7 @@ Tài liệu hướng dẫn chi tiết cách cài đặt, cấu hình và build m
 
 ## 1. Tổng quan về Antigravity CLI (`agy`)
 
-Antigravity CLI (`agy`) là giao diện dòng lệnh (Terminal-based AI Pair Programmer) của Google Antigravity. Nó cho phép lập trình viên tương tác với các model AI cao cấp như **Gemini 4 Argon** và **Gemini 3.8 Flash**, thực thi các subagent, chạy slash commands và kết nối trực tiếp với Model Context Protocol (MCP).
+Antigravity CLI (`agy`) là giao diện dòng lệnh (Terminal-based AI Pair Programmer) của Google Antigravity. Nó cho phép lập trình viên tương tác với các model AI cao cấp như **Gemini 4 Neon**, **Gemini 4 Hydrogen**, **Gemini 4 Carbon** và **Gemini 3.8 Flash**, thực thi các subagent, chạy slash commands và kết nối trực tiếp với Model Context Protocol (MCP).
 
 - **Đường dẫn nhị phân mặc định (Linux / macOS):** `~/.local/bin/agy`
 - **Đường dẫn nhị phân mặc định (Windows):** `%LOCALAPPDATA%\agy\bin\agy.exe`
@@ -151,7 +151,7 @@ agy
 | :--- | :--- | :--- |
 | `agy` | Khởi động phiên tương tác TUI | Làm việc pair programming hàng ngày |
 | `agy --continue` (`-c`) | Tiếp tục phiên làm việc gần nhất | Phục hồi context sau khi tắt terminal |
-| `agy --model <model-id>` | Chọn model chỉ định | Ví dụ: `--model gemini-4-argon` hoặc `--model gemini-3.8-flash` |
+| `agy --model <model-id>` | Chọn model chỉ định | Ví dụ: `--model gemini-4-neon` hoặc `--model gemini-3.8-flash` |
 | `agy --effort <level>` | Mức độ suy luận tư duy | `low`, `medium`, `high`, `xhigh` |
 | `agy --dangerously-skip-permissions` | Bỏ qua xác nhận cấp quyền tool | Dùng trong CI/CD pipeline hoặc chạy batch ngầm |
 | `agy --print "prompt"` | Chạy prompt 1 lần không tương tác | Chạy script tự động |

@@ -105,11 +105,12 @@ The runtime matches task requirements against the Periodic Table capability and 
 | Tier | Canonical Name | Target Personas | Pricing (In / Out / Cache per 1M) | Supported Reasoning Efforts | Rationale |
 |---|---|---|---|:---:|---|
 | **Tier 1: Frontier Security** | `gemini-4-carbon` | `security-auditor`, `critical` specs/debugging, CB Stage 3 | **$2.00 / $10.00 / $0.50** *(+$4/$20 Dec 1)* | `low`, `medium`, `high` | Rule 1 Frontier security audits (OWASP/auth/crypto/CVE/migration) and final Stage 3 Circuit Breaker escalation (`retry >= 3`). |
-| **Tier 1.5 / 2: SWE Frontier (`mid_frontier`)** | `gemini-4-neon` | `orchestrator` (`gemini-pro-orchestrator-neon`), `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `builder` (`>=4` files) | **$3.00 / $15.00 / $0.15** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Element #10: Coding Agent Index #1 (`58.64`), Intelligence `61`, `~105 tok/s` (2x Argon/Carbon speed), ~32% lower cost/task than Carbon. Replaces Argon & handles CB Stage 2 (`retry == 2`). |
-| **Tier 2b: Legacy Deep Reasoning** | `gemini-4-argon` | Legacy compatibility & fallback only | **$1.25 / $5.00 / $0.3125** *(+$4/$20 Dec 1)* | `low`, `medium`, `high` | Superseded by `gemini-4-neon` across SWE routing; retained for historical ledger rows. |
+| **Tier 1.5 / 2: SWE Frontier (`mid_frontier`)** | `gemini-4-neon` | `orchestrator` (`gemini-pro-orchestrator-neon`), `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `builder` (`>=4` files) | **$3.00 / $15.00 / $0.15** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Element #10: Coding Agent Index #1 (`58.64`), Intelligence `61`, `~105 tok/s` (2x Carbon speed), ~32% lower cost/task than Carbon; handles CB Stage 2 (`retry == 2`). |
 | **Tier 3: High-Throughput Workhorse** | `gemini-4-hydrogen` | `builder` (`<=3` files), `test-engineer`, `scout`, `ui-builder` | **$1.50 / $7.50 / $0.075** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Speed-optimized workhorse (198 tok/s, ~2x faster than Neon without ~40s TTFT); saves ~24% quota when paired with `Orchestrator (Neon)`. |
 | **Tier 4: Cost-Efficient & Active Micro-Tier** | `gemini-3.8-flash` | `code-simplifier`, `doc-generator`, `observability`, `cost_saving` builders | **$0.75 / $3.75 / $0.075** *(live)* | `low`, `medium`, `high` | Active default (`low`) for cost-first bulk execution, docs, and micro-tier telemetry (replaces absent `3.8-flash-lite` default). |
 | **Tier 5: Deprecated Alias** | `gemini-3.8-flash-lite` | Historical DB rows only | **$0.0375 / $0.15 / $0.01** | `None` | Absent from live `swarm` inventory; kept strictly as registry alias. |
+
+*(Note: `gemini-4-argon` is retired and aliased to `gemini-4-neon` for legacy DB compatibility only.)*
 
 - **Smart Model Recommender (`recommend_model`)**:
   - Evaluates persona, complexity (`low`, `medium`, `high`, `critical`), `file_count`, security impact, retry count, `budget_mode` (`balanced`, `speed_first`, `latency_sensitive`, `quality_first`, `cost_saving`, `hybrid_desktop`, `offload_heavy_to_desktop`), `desktop_available`, `read_only`, and `prefer_desktop`.
@@ -159,7 +160,7 @@ The runtime matches task requirements against the Periodic Table capability and 
 ### 3.1 Topology Pattern A: Scout-Then-Architect (Token Minimization)
 1. **Hydrogen Scouts**: Fast reconnaissance workers run ripgrep and AST checks at 198 tok/s.
 2. **Compact Pointers**: Return only URI references (`file:///...#L10-L40`) and summary structures.
-3. **Neon Synthesis**: The architect (`gemini-4-neon`, `~105 tok/s`) ingests < 4,000 prompt tokens (80% reduction), drafting architecture with zero context bloat at 2x Argon speed.
+3. **Neon Synthesis**: The architect (`gemini-4-neon`, `~105 tok/s`) ingests < 4,000 prompt tokens (80% reduction), drafting architecture with zero context bloat at 2x Carbon speed.
 
 ### 3.2 Topology Pattern B: Fan-Out Hydrogen Builders + Neon Brain + Carbon Security Gate
 1. **Parallel Execution**: Bounded disjoint builders (`<= 3` files) execute simultaneously on `gemini-4-hydrogen` at 198 tok/s (~24% quota saved with `Orchestrator (Neon)`), while multi-file refactors (`>= 4` files) run on `gemini-4-neon`.
