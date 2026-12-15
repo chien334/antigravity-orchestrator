@@ -2461,6 +2461,17 @@ class _MacOSAXBridge:
         title_low = self._get_str(win_el, "AXTitle").lower()
         return subrole == "AXSystemDialog" or "mini chat" in title_low
 
+    def is_frontmost(self, pid: int) -> bool:
+        """Return True if the target macOS application currently has AXFrontmost == True."""
+        if "AXFrontmost" not in getattr(self, "_attrs", {}) or not pid or pid <= 0:
+            return False
+        app_el = int(self.ax.AXUIElementCreateApplication(int(pid)))
+        self.ax.AXUIElementSetMessagingTimeout(app_el, 1.5)
+        try:
+            return self._get_bool(app_el, "AXFrontmost", False)
+        finally:
+            self.cf.CFRelease(app_el)
+
     def is_hidden(self, pid: int) -> bool:
         """Return True if the target macOS application currently has AXHidden == True."""
         if "AXHidden" not in getattr(self, "_attrs", {}):
@@ -2517,14 +2528,39 @@ class _MacOSAXBridge:
         self,
         pid: int,
         keep_hidden: bool = True,
-        wait_s: float = 2.0,
+        wait_s: float = 3.5,
         cancel_event: threading.Event | None = None,
+        prev_pid: int | None = None,
     ) -> bool:
         """Open Gemini OmnichatWindow via AXMenuBar -> File -> Open App with 0 focus switches."""
-        if self.has_usable_background_window(pid):
-            if keep_hidden:
+        def _suppress_unhide_and_focus() -> None:
+            if not keep_hidden:
+                return
+            self.set_hidden(pid, True)
+            if prev_pid is not None and prev_pid > 0 and prev_pid != pid and self.is_frontmost(pid):
                 self.set_hidden(pid, True)
+                self._activate_pid(prev_pid)
+                self.set_hidden(pid, True)
+
+        if self.has_usable_background_window(pid):
+            _suppress_unhide_and_focus()
             return True
+
+        # Pre-hide BEFORE pressing File -> Open App so Gemini 1.153+ avoids applicationDidBecomeActive hijack.
+        if keep_hidden:
+            pre_hide_deadline = time.monotonic() + 0.20
+            for _ in range(10):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise DesktopJobCancelledError("Desktop job cancelled")
+                _suppress_unhide_and_focus()
+                if self.has_usable_background_window(pid):
+                    _suppress_unhide_and_focus()
+                    return True
+                if self.is_hidden(pid):
+                    break
+                if time.monotonic() >= pre_hide_deadline:
+                    break
+                time.sleep(0.02)
 
         app_el = int(self.ax.AXUIElementCreateApplication(pid))
         self.ax.AXUIElementSetMessagingTimeout(app_el, 1.5)
@@ -2559,6 +2595,7 @@ class _MacOSAXBridge:
                     try:
                         if not self._get_bool(open_item, "AXEnabled", True):
                             return False
+                        _suppress_unhide_and_focus()
                         if self.perform_action(open_item, "AXPress") != 0:
                             return False
                     finally:
@@ -2575,11 +2612,19 @@ class _MacOSAXBridge:
         while True:
             if cancel_event is not None and cancel_event.is_set():
                 raise DesktopJobCancelledError("Desktop job cancelled")
-            if keep_hidden:
-                self.set_hidden(pid, True)
+            _suppress_unhide_and_focus()
             if self.has_usable_background_window(pid):
                 if keep_hidden:
-                    self.set_hidden(pid, True)
+                    # Absorb delayed applicationDidUnhide / applicationDidBecomeActive pulses (~0.25s).
+                    settle_deadline = time.monotonic() + 0.25
+                    for _ in range(5):
+                        if cancel_event is not None and cancel_event.is_set():
+                            raise DesktopJobCancelledError("Desktop job cancelled")
+                        _suppress_unhide_and_focus()
+                        if time.monotonic() >= settle_deadline:
+                            break
+                        time.sleep(0.05)
+                    _suppress_unhide_and_focus()
                 return True
             if time.monotonic() >= deadline:
                 return False
@@ -2737,6 +2782,8 @@ class _MacOSAXBridge:
                         busy = True
                     elif ident == "copy-button" or desc_l in ("copy", "copy response"):
                         has_copy = True
+                        if "<<<AGY_DESKTOP_" in desc:
+                            extract_text = True
                     elif ident == "copy-button-copy-button" or (
                         "<<<AGY_DESKTOP_" in desc and not ident.startswith("userMessage.")
                     ):
@@ -2747,10 +2794,16 @@ class _MacOSAXBridge:
                     val = self._get_str(el, "AXValue")
                     if val and "Generating your response" in val:
                         busy = True
+                    elif "<<<AGY_DESKTOP_" in desc and not ident.startswith("userMessage."):
+                        extract_text = True
 
                 if extract_text:
                     ax_val = self._get_str(el, "AXValue")
-                    if "<<<AGY_DESKTOP_" in desc or (desc and len(desc) > len(ax_val)):
+                    if (
+                        "<<<AGY_DESKTOP_" in desc
+                        or ("<<>>" in ax_val and desc)
+                        or (desc and len(desc) > len(ax_val))
+                    ):
                         val = desc
                     else:
                         val = ax_val or desc or title
@@ -3703,6 +3756,128 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             return bool(has_win_fn(pid))
         return bool(ax_bridge.poll_chat(pid).get("has_window"))
 
+    @staticmethod
+    def _call_open_app_window_silent(
+        silent_open_fn: Any,
+        pid: int,
+        *,
+        keep_hidden: bool = True,
+        wait_s: float = 3.5,
+        cancel_event: threading.Event | None = None,
+        prev_pid: int | None = None,
+    ) -> bool:
+        """Invoke open_app_window_silent while tolerating legacy mock signatures lacking prev_pid/cancel_event."""
+        base_kw: dict[str, Any] = {"keep_hidden": keep_hidden, "wait_s": wait_s}
+        candidates: list[dict[str, Any]] = []
+        if prev_pid is not None:
+            kw = dict(base_kw, prev_pid=prev_pid)
+            if cancel_event is not None:
+                kw["cancel_event"] = cancel_event
+            candidates.append(kw)
+        if cancel_event is not None:
+            candidates.append(dict(base_kw, cancel_event=cancel_event))
+        candidates.append(base_kw)
+        for idx, kw in enumerate(candidates):
+            try:
+                return bool(silent_open_fn(pid, **kw))
+            except TypeError:
+                if idx == len(candidates) - 1:
+                    raise
+        return False
+
+    @classmethod
+    def _finalize_background_focus(
+        cls,
+        ax_bridge: Any,
+        pid: int,
+        prev_pid: int | None,
+        *,
+        was_hidden: bool,
+        force_restore: bool = False,
+    ) -> None:
+        """Ensure Gemini.app remains AXHidden=True and restore prev_pid if focus was stolen or shifted."""
+        is_frontmost_fn = getattr(ax_bridge, "is_frontmost", None)
+        is_hidden_fn = getattr(ax_bridge, "is_hidden", None)
+        set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
+
+        gemini_front = False
+        if callable(is_frontmost_fn):
+            try:
+                gemini_front = bool(is_frontmost_fn(pid))
+            except Exception:
+                gemini_front = False
+
+        if callable(set_hidden_fn):
+            need_hide = gemini_front or force_restore
+            if not need_hide and callable(is_hidden_fn):
+                try:
+                    need_hide = not bool(is_hidden_fn(pid))
+                except Exception:
+                    need_hide = False
+            if need_hide:
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
+
+        should_restore = force_restore or gemini_front or (
+            not was_hidden and prev_pid is not None and prev_pid != pid and cls._get_frontmost_pid() != prev_pid
+        )
+        if should_restore:
+            cls._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+
+    @classmethod
+    def _guard_background_focus(
+        cls,
+        ax_bridge: Any,
+        pid: int,
+        prev_pid: int | None = None,
+        keep_hidden: bool = True,
+    ) -> bool:
+        """
+        Keep Gemini.app AXHidden=True and immediately restore prev_pid if AXFrontmost flips True.
+        Returns True if focus theft (is_frontmost(pid) == True) was observed.
+        """
+        is_hidden_fn = getattr(ax_bridge, "is_hidden", None)
+        set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
+        is_frontmost_fn = getattr(ax_bridge, "is_frontmost", None)
+
+        stole = False
+        if callable(is_frontmost_fn):
+            try:
+                stole = bool(is_frontmost_fn(pid))
+            except Exception:
+                stole = False
+
+        if stole:
+            if keep_hidden and callable(set_hidden_fn):
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
+            if prev_pid is not None:
+                cls._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+            if keep_hidden and callable(set_hidden_fn):
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
+            return True
+
+        if keep_hidden and callable(set_hidden_fn):
+            need_hide = True
+            if callable(is_hidden_fn):
+                try:
+                    need_hide = not bool(is_hidden_fn(pid))
+                except Exception:
+                    need_hide = True
+            if need_hide:
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
+        return False
+
     def _ensure_window_background(
         self,
         ax_bridge: Any,
@@ -3711,32 +3886,68 @@ class MacOSGeminiDriver(BaseDesktopDriver):
         app_path: str = "",
         cancel_event: threading.Event | None = None,
         bring_wait_s: float = 0.8,
-        open_wait_s: float = 1.5,
+        open_wait_s: float = 3.5,
         keep_hidden_if_opened: bool = True,
+        prev_pid: int | None = None,
+        allow_wake_fallback: bool = True,
     ) -> tuple[bool, bool]:
         """
         Ensure Gemini.app OmnichatWindow is accessible in AXWindows for background execution.
         Returns (has_window, did_steal_focus).
-        Prefers 0-focus-switch AXMenuBar -> File -> Open App + AXHidden=True; falls back to
-        _wake_window_background only if silent menu open is unavailable or fails.
+        Prefers 0-focus-switch AXMenuBar -> File -> Open App + AXHidden=True; refuses to hijack
+        focus via _wake_window_background whenever open_app_window_silent is available.
         """
         if self._has_usable_background_window(ax_bridge, pid):
-            return True, False
+            stole = self._guard_background_focus(
+                ax_bridge,
+                pid,
+                prev_pid=prev_pid,
+                keep_hidden=keep_hidden_if_opened,
+            )
+            return True, stole
 
         silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
+        set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
         if callable(silent_open_fn):
-            try:
-                if silent_open_fn(
+            stole_any = False
+            for attempt in range(2):
+                if keep_hidden_if_opened and callable(set_hidden_fn):
+                    try:
+                        set_hidden_fn(pid, True)
+                    except Exception:
+                        pass
+                try:
+                    opened = self._call_open_app_window_silent(
+                        silent_open_fn,
+                        pid,
+                        keep_hidden=keep_hidden_if_opened,
+                        wait_s=max(3.5, open_wait_s),
+                        cancel_event=cancel_event,
+                        prev_pid=prev_pid,
+                    )
+                except DesktopJobCancelledError:
+                    raise
+                except Exception:
+                    opened = False
+                if self._guard_background_focus(
+                    ax_bridge,
                     pid,
+                    prev_pid=prev_pid,
                     keep_hidden=keep_hidden_if_opened,
-                    wait_s=max(2.0, open_wait_s),
-                    cancel_event=cancel_event,
                 ):
-                    return True, False
-            except DesktopJobCancelledError:
-                raise
-            except Exception:
-                pass
+                    stole_any = True
+                if opened or self._has_usable_background_window(ax_bridge, pid):
+                    return True, stole_any
+                if attempt == 0:
+                    if cancel_event is not None:
+                        if cancel_event.wait(0.15):
+                            raise DesktopJobCancelledError("Desktop job cancelled")
+                    else:
+                        time.sleep(0.15)
+            return False, stole_any
+
+        if not allow_wake_fallback:
+            return False, False
 
         woke = self._wake_window_background(
             ax_bridge=ax_bridge,
@@ -3747,6 +3958,11 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             bring_wait_s=bring_wait_s,
             open_wait_s=open_wait_s,
         )
+        if keep_hidden_if_opened and callable(set_hidden_fn):
+            try:
+                set_hidden_fn(pid, True)
+            except Exception:
+                pass
         return woke, True
 
     @staticmethod
@@ -3826,11 +4042,13 @@ class MacOSGeminiDriver(BaseDesktopDriver):
         deadline: float,
         approval_state: dict[str, Any] | None = None,
         keep_hidden: bool = True,
+        prev_pid: int | None = None,
     ) -> dict[str, Any] | None:
         """
         Wait silently with 0 focus theft until AX poll_chat or diagnostic*.log signals completion,
         or (if log directory does not exist) check passively/silently without focus bounces.
         """
+        wait_start = time.monotonic()
         poll_interval = 0.5
         fallback_sleep = 10.0
         last_len: int | None = None
@@ -3845,6 +4063,8 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             now = time.monotonic()
             if now > deadline:
                 raise TimeoutError(f"Timed out after {request.timeout_sec}s waiting for Gemini Desktop response")
+            if keep_hidden:
+                self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
 
             # a) Passively inspect window WITHOUT activating (works even while AXHidden == True).
             poll_data = ax_bridge.poll_chat(pid)
@@ -3903,6 +4123,8 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                         step = min(0.25, max(0.02, settle_end - time.monotonic()))
                         if cancel_event.wait(step):
                             raise DesktopJobCancelledError("Desktop job cancelled")
+                        if keep_hidden:
+                            self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
                         re_poll = ax_bridge.poll_chat(pid)
                         if re_poll.get("has_window"):
                             if re_poll.get("confirmation_card"):
@@ -3933,11 +4155,12 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                             return None
 
                 remaining = max(0.01, deadline - time.monotonic())
-                if cancel_event.wait(min(poll_interval, remaining)):
+                step_interval = 0.2 if (time.monotonic() - wait_start) < 2.0 else poll_interval
+                if cancel_event.wait(min(step_interval, remaining)):
                     raise DesktopJobCancelledError("Desktop job cancelled")
             else:
                 # d) Fallback ONLY when diagnostic*.log directory does not exist at all:
-                # try 0-switch silent open first before brief fallback wake.
+                # try 0-switch silent open when available; never fall back to _bring_frontmost on silent-capable bridges.
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError(f"Timed out after {request.timeout_sec}s waiting for Gemini Desktop response")
@@ -3948,8 +4171,21 @@ class MacOSGeminiDriver(BaseDesktopDriver):
 
                 silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
                 if callable(silent_open_fn):
+                    set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
+                    if keep_hidden and callable(set_hidden_fn):
+                        try:
+                            set_hidden_fn(pid, True)
+                        except Exception:
+                            pass
                     try:
-                        if silent_open_fn(pid, keep_hidden=True, wait_s=1.5, cancel_event=cancel_event):
+                        if self._call_open_app_window_silent(
+                            silent_open_fn,
+                            pid,
+                            keep_hidden=keep_hidden,
+                            wait_s=2.5,
+                            cancel_event=cancel_event,
+                            prev_pid=prev_pid,
+                        ):
                             probe_data = ax_bridge.poll_chat(pid)
                             if probe_data.get("confirmation_card"):
                                 self._handle_confirmation_card(
@@ -3968,16 +4204,19 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                                 and SentinelEnvelope.has_complete_sentinel(str(probe_data.get("text") or ""), job_id)
                             ):
                                 return probe_data
-                            continue
                     except DesktopJobCancelledError:
                         raise
                     except RuntimeError:
                         raise
                     except Exception:
                         pass
+                    if keep_hidden:
+                        self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
+                    continue
 
-                prev_pid = self._get_frontmost_pid()
+                wake_prev_pid = prev_pid if prev_pid is not None else self._get_frontmost_pid()
                 probe_data: dict[str, Any] = {"has_window": False, "busy": False, "text": "", "confirmation_card": None}
+                set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
                 try:
                     bring_fn = getattr(ax_bridge, "_bring_frontmost", None)
                     if callable(bring_fn):
@@ -3989,7 +4228,12 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                             break
                         time.sleep(0.03)
                 finally:
-                    self._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+                    if keep_hidden and callable(set_hidden_fn):
+                        try:
+                            set_hidden_fn(pid, True)
+                        except Exception:
+                            pass
+                    self._activate_pid(ax_bridge, wake_prev_pid, exclude_pid=pid)
 
                 if probe_data.get("confirmation_card"):
                     self._handle_confirmation_card(
@@ -4068,62 +4312,88 @@ class MacOSGeminiDriver(BaseDesktopDriver):
         job_id: str,
         open_bin: str = "",
         app_path: str = "",
+        prev_pid: int | None = None,
+        keep_hidden: bool = True,
+        cancel_event: threading.Event | None = None,
     ) -> dict[str, Any]:
         """
         Single one-shot verbatim extraction via AXStaticText/AXButton.AXDescription (zero clipboard touch).
         Checks poll_chat passively first; if hidden, tries 0-switch AXMenuBar Open App first,
-        only falling back to brief wake + prev_pid restore if silent open is unavailable/fails.
+        only falling back to brief wake + prev_pid restore if open_app_window_silent is unavailable.
         """
+        def _hydrate_poll(initial: dict[str, Any]) -> dict[str, Any]:
+            cur = initial
+            for _ in range(6):
+                if not cur.get("has_window"):
+                    break
+                if cur.get("confirmation_card") or cur.get("busy"):
+                    break
+                if SentinelEnvelope.has_complete_sentinel(str(cur.get("text") or ""), job_id):
+                    break
+                if cancel_event is not None and cancel_event.is_set():
+                    raise DesktopJobCancelledError("Desktop job cancelled")
+                if keep_hidden:
+                    self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
+                time.sleep(0.20)
+                cur = ax_bridge.poll_chat(pid)
+            return cur
+
         poll_data = ax_bridge.poll_chat(pid)
         if poll_data.get("has_window"):
-            if (
-                not poll_data.get("confirmation_card")
-                and not poll_data.get("busy")
-                and not SentinelEnvelope.has_complete_sentinel(str(poll_data.get("text") or ""), job_id)
-            ):
-                time.sleep(0.2)
-                poll_data = ax_bridge.poll_chat(pid)
-            return poll_data
+            return _hydrate_poll(poll_data)
 
         silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
+        set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
         if callable(silent_open_fn):
+            if keep_hidden and callable(set_hidden_fn):
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
             try:
-                if silent_open_fn(pid, keep_hidden=True, wait_s=2.0):
-                    poll_data = ax_bridge.poll_chat(pid)
-                    if (
-                        poll_data.get("has_window")
-                        and not poll_data.get("confirmation_card")
-                        and not poll_data.get("busy")
-                        and not SentinelEnvelope.has_complete_sentinel(str(poll_data.get("text") or ""), job_id)
-                    ):
-                        time.sleep(0.15)
-                        poll_data = ax_bridge.poll_chat(pid)
-                    return poll_data
+                opened = self._call_open_app_window_silent(
+                    silent_open_fn,
+                    pid,
+                    keep_hidden=keep_hidden,
+                    wait_s=3.5,
+                    cancel_event=cancel_event,
+                    prev_pid=prev_pid,
+                )
+            except DesktopJobCancelledError:
+                raise
             except Exception:
-                pass
+                opened = False
+            if keep_hidden:
+                self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
+            if opened or self._has_usable_background_window(ax_bridge, pid):
+                return _hydrate_poll(ax_bridge.poll_chat(pid))
+            return {
+                "has_window": False,
+                "busy": False,
+                "text": "",
+                "has_copy_button": False,
+                "confirmation_card": None,
+            }
 
-        prev_pid = self._get_frontmost_pid()
+        wake_prev_pid = prev_pid if prev_pid is not None else self._get_frontmost_pid()
         try:
             self._wake_window_background(
                 ax_bridge=ax_bridge,
                 pid=pid,
                 open_bin=open_bin,
                 app_path=app_path,
+                cancel_event=cancel_event,
                 bring_wait_s=0.45,
                 open_wait_s=1.2,
             )
-            poll_data = ax_bridge.poll_chat(pid)
-            if (
-                poll_data.get("has_window")
-                and not poll_data.get("confirmation_card")
-                and not poll_data.get("busy")
-                and not SentinelEnvelope.has_complete_sentinel(str(poll_data.get("text") or ""), job_id)
-            ):
-                time.sleep(0.15)
-                poll_data = ax_bridge.poll_chat(pid)
-            return poll_data
+            return _hydrate_poll(ax_bridge.poll_chat(pid))
         finally:
-            self._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+            if keep_hidden and callable(set_hidden_fn):
+                try:
+                    set_hidden_fn(pid, True)
+                except Exception:
+                    pass
+            self._activate_pid(ax_bridge, wake_prev_pid, exclude_pid=pid)
 
     def _execute_via_native_ax_background(
         self,
@@ -4142,72 +4412,82 @@ class MacOSGeminiDriver(BaseDesktopDriver):
 
         is_hidden_fn = getattr(ax_bridge, "is_hidden", None)
         set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
+        silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
         had_usable_win = self._has_usable_background_window(ax_bridge, pid)
         was_hidden = bool(is_hidden_fn(pid)) if callable(is_hidden_fn) else True
-        keep_hidden = was_hidden or (not had_usable_win)
+        keep_hidden = True  # Always keep Gemini.app hidden in background mode (even when a window already exists).
 
-        # Dispatch Phase: prefer 0-switch AXMenuBar -> File -> Open App + AXHidden=True when needed.
+        # Capture prev_pid upfront whenever Gemini started unhidden so hiding/restoring never loses user focus,
+        # while keeping 0 _get_frontmost_pid calls when already hidden and silent-open succeeds.
         prev_pid: int | None = None
+        if not was_hidden:
+            prev_pid = self._get_frontmost_pid()
+
         surfaced_for_dispatch = False
+        focus_guard_triggered = False
         try:
-            has_win = had_usable_win
+            if callable(set_hidden_fn):
+                set_hidden_fn(pid, True)
+            if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                focus_guard_triggered = True
+
+            has_win = self._has_usable_background_window(ax_bridge, pid) if not had_usable_win else True
             if not has_win:
-                silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
-                if callable(silent_open_fn):
-                    try:
-                        has_win = bool(
-                            silent_open_fn(
-                                pid,
-                                keep_hidden=keep_hidden,
-                                wait_s=2.0,
-                                cancel_event=cancel_event,
-                            )
-                        )
-                    except DesktopJobCancelledError:
-                        raise
-                    except Exception:
-                        has_win = False
-                if not has_win:
+                if not callable(silent_open_fn) and prev_pid is None:
                     prev_pid = self._get_frontmost_pid()
-                    surfaced_for_dispatch = True
-                    has_win = self._wake_window_background(
-                        ax_bridge=ax_bridge,
-                        pid=pid,
-                        open_bin=open_bin,
-                        app_path=str(app_info["app_path"]),
-                        cancel_event=cancel_event,
-                        bring_wait_s=0.8,
-                        open_wait_s=1.5,
-                    )
+                has_win, stole = self._ensure_window_background(
+                    ax_bridge=ax_bridge,
+                    pid=pid,
+                    open_bin=open_bin,
+                    app_path=str(app_info["app_path"]),
+                    cancel_event=cancel_event,
+                    bring_wait_s=0.8,
+                    open_wait_s=3.5,
+                    keep_hidden_if_opened=True,
+                    prev_pid=prev_pid,
+                    allow_wake_fallback=not callable(silent_open_fn),
+                )
+                if stole:
+                    if callable(silent_open_fn):
+                        focus_guard_triggered = True
+                    else:
+                        surfaced_for_dispatch = True
 
             if not has_win:
                 raise RuntimeError(
                     "Gemini.app window did not appear for silent background dispatch; retry with --allow-foreground."
                 )
 
-            if keep_hidden and callable(set_hidden_fn):
-                set_hidden_fn(pid, True)
+            if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                focus_guard_triggered = True
 
             if request.new_chat:
                 new_chat_fn = getattr(ax_bridge, "press_new_chat", None)
                 if callable(new_chat_fn) and new_chat_fn(pid):
                     time.sleep(0.9)
+                    if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                        focus_guard_triggered = True
 
             mode_fn = getattr(ax_bridge, "ensure_mode", None)
             if callable(mode_fn):
                 self._call_with_optional_background(mode_fn, pid, request.mode, background=True)
+                if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                    focus_guard_triggered = True
 
             if request.mode == "task" and request.workspace_path:
                 attach_fn = getattr(ax_bridge, "attach_workspace_folder", None)
                 if callable(attach_fn):
-                    silent_open_fn = getattr(ax_bridge, "open_app_window_silent", None)
                     for attach_attempt in range(3):
                         if not self._has_usable_background_window(ax_bridge, pid) and callable(silent_open_fn):
-                            silent_open_fn(
+                            if callable(set_hidden_fn):
+                                set_hidden_fn(pid, True)
+                            self._call_open_app_window_silent(
+                                silent_open_fn,
                                 pid,
-                                keep_hidden=keep_hidden,
-                                wait_s=1.5,
+                                keep_hidden=True,
+                                wait_s=3.5,
                                 cancel_event=cancel_event,
+                                prev_pid=prev_pid,
                             )
                         workspace_attached = bool(
                             self._call_with_optional_background(
@@ -4218,6 +4498,8 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                                 restore_clipboard=False,
                             )
                         )
+                        if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                            focus_guard_triggered = True
                         if workspace_attached:
                             break
                         if attach_attempt < 2:
@@ -4240,7 +4522,7 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             write_deadline = time.monotonic() + 1.2
             while True:
                 if not self._has_usable_background_window(ax_bridge, pid):
-                    if prev_pid is None and not callable(getattr(ax_bridge, "open_app_window_silent", None)):
+                    if prev_pid is None:
                         prev_pid = self._get_frontmost_pid()
                     ok_win, stole = self._ensure_window_background(
                         ax_bridge=ax_bridge,
@@ -4249,12 +4531,22 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                         app_path=str(app_info["app_path"]),
                         cancel_event=cancel_event,
                         bring_wait_s=0.45,
-                        open_wait_s=1.0,
-                        keep_hidden_if_opened=keep_hidden,
+                        open_wait_s=3.5,
+                        keep_hidden_if_opened=True,
+                        prev_pid=prev_pid,
+                        allow_wake_fallback=not callable(silent_open_fn),
                     )
                     if stole:
                         surfaced_for_dispatch = True
+                    if not ok_win and callable(silent_open_fn):
+                        raise RuntimeError(
+                            "Gemini.app window did not appear for silent background dispatch; retry with --allow-foreground."
+                        )
+                if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                    focus_guard_triggered = True
                 written, submitted = ax_bridge.write_prompt_and_submit(pid, framed_prompt)
+                if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                    focus_guard_triggered = True
                 if written or time.monotonic() >= write_deadline:
                     break
                 if cancel_event.is_set():
@@ -4275,8 +4567,8 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                 raise RuntimeError(
                     "Failed to invoke Gemini.app Send button via AXPress in background mode; retry with --allow-foreground."
                 )
-            if keep_hidden and callable(set_hidden_fn):
-                set_hidden_fn(pid, True)
+            if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                focus_guard_triggered = True
         except BaseException as exc:
             self._attach_desktop_meta(
                 exc,
@@ -4289,16 +4581,24 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             )
             raise
         finally:
-            if surfaced_for_dispatch:
-                self._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+            self._finalize_background_focus(
+                ax_bridge,
+                pid,
+                prev_pid,
+                was_hidden=was_hidden,
+                force_restore=surfaced_for_dispatch or focus_guard_triggered,
+            )
 
         # Wait Phase + Passive Verbatim Extraction (0 focus switches, 0 clipboard touch).
         deadline = time.monotonic() + max(1, int(request.timeout_sec))
         captured_text = ""
         post_done_empty = 0
         approval_state: dict[str, Any] = {}
+        wait_focus_guard_triggered = False
         try:
             while True:
+                if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                    wait_focus_guard_triggered = True
                 direct_poll = self._wait_via_diagnostic_log(
                     ax_bridge=ax_bridge,
                     pid=pid,
@@ -4309,6 +4609,7 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                     deadline=deadline,
                     approval_state=approval_state,
                     keep_hidden=keep_hidden,
+                    prev_pid=prev_pid,
                 )
                 if direct_poll is not None:
                     poll_data = direct_poll
@@ -4321,6 +4622,9 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                             job_id=job_id,
                             open_bin=open_bin,
                             app_path=str(app_info["app_path"]),
+                            prev_pid=prev_pid,
+                            keep_hidden=True,
+                            cancel_event=cancel_event,
                         )
 
                 confirmation_card = poll_data.get("confirmation_card")
@@ -4370,6 +4674,9 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                             job_id=job_id,
                             open_bin=open_bin,
                             app_path=str(app_info["app_path"]),
+                            prev_pid=prev_pid,
+                            keep_hidden=True,
+                            cancel_event=cancel_event,
                         )
                     )
                     if recheck.get("confirmation_card"):
@@ -4402,7 +4709,11 @@ class MacOSGeminiDriver(BaseDesktopDriver):
 
                 if direct_poll is None and log_state.get("saw_done"):
                     post_done_empty += 1
-                    if post_done_empty >= 3:
+                    if callable(set_hidden_fn):
+                        set_hidden_fn(pid, True)
+                    if self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True):
+                        wait_focus_guard_triggered = True
+                    if post_done_empty >= 8:
                         raise RuntimeError(
                             "Gemini.app completed streaming in diagnostic logs, but OmnichatWindow yielded no AX response in background mode; retry with --allow-foreground."
                         )
@@ -4419,6 +4730,14 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                 clipboard_restored=True,
             )
             raise
+        finally:
+            self._finalize_background_focus(
+                ax_bridge,
+                pid,
+                prev_pid,
+                was_hidden=was_hidden,
+                force_restore=wait_focus_guard_triggered,
+            )
 
         return captured_text, {
             "clipboard_restored": True,
@@ -4704,6 +5023,10 @@ class MacOSGeminiDriver(BaseDesktopDriver):
             pid = self._find_running_pid(proc_name, app_path_str) if Path(app_path_str).exists() else None
             if pid is None and Path(app_path_str).exists() and ax_bridge is not None:
                 prev_pid = self._get_frontmost_pid()
+                set_hidden_fn = getattr(ax_bridge, "set_hidden", None)
+                is_hidden_fn = getattr(ax_bridge, "is_hidden", None)
+                is_frontmost_fn = getattr(ax_bridge, "is_frontmost", None)
+                stole_any = False
                 try:
                     subprocess.run(
                         [open_bin, "-g", "-a", app_path_str],
@@ -4721,8 +5044,50 @@ class MacOSGeminiDriver(BaseDesktopDriver):
                             break
                         if cancel_event.wait(0.15):
                             raise DesktopJobCancelledError("Desktop job cancelled")
+
+                    if pid is not None:
+                        # Suppress Gemini.app cold-launch startup openGemini() / applicationDidBecomeActive (~1.5-3.0s).
+                        guard_deadline = time.monotonic() + 3.0
+                        stable_since: float | None = None
+                        for _ in range(38):
+                            if cancel_event.is_set():
+                                raise DesktopJobCancelledError("Desktop job cancelled")
+                            if callable(set_hidden_fn):
+                                set_hidden_fn(pid, True)
+                            stole = self._guard_background_focus(ax_bridge, pid, prev_pid=prev_pid, keep_hidden=True)
+                            if not stole and not callable(is_frontmost_fn) and self._get_frontmost_pid() == pid:
+                                stole = True
+                                if callable(set_hidden_fn):
+                                    set_hidden_fn(pid, True)
+                                self._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+                            if stole:
+                                stole_any = True
+                                stable_since = None
+                            has_win_now = self._has_usable_background_window(ax_bridge, pid)
+                            hidden_now = bool(is_hidden_fn(pid)) if callable(is_hidden_fn) else True
+                            if has_win_now and hidden_now and not stole:
+                                now = time.monotonic()
+                                if stable_since is None:
+                                    stable_since = now
+                                elif (now - stable_since) >= 0.6:
+                                    break
+                            else:
+                                stable_since = None
+                            if time.monotonic() >= guard_deadline:
+                                break
+                            if cancel_event.wait(0.08):
+                                raise DesktopJobCancelledError("Desktop job cancelled")
                 finally:
-                    self._activate_pid(ax_bridge, prev_pid, exclude_pid=pid)
+                    if pid is not None:
+                        self._finalize_background_focus(
+                            ax_bridge,
+                            pid,
+                            prev_pid,
+                            was_hidden=False,
+                            force_restore=stole_any or not callable(is_frontmost_fn),
+                        )
+                    else:
+                        self._activate_pid(ax_bridge, prev_pid)
 
             if pid is None or ax_bridge is None:
                 raise RuntimeError(

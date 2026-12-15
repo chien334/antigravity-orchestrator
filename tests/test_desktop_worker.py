@@ -2649,8 +2649,9 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
     """4. External Worker Catalog, $0.00 Cost, Quota Saved Math & Hybrid Router Rule 1.5."""
 
     def test_external_workers_catalog_and_zero_api_cost(self):
-        """MODEL_REGISTRY preserves 6 API tiers (including Neon); gemini-desktop-app lives in EXTERNAL_WORKERS with $0.00 cost."""
-        self.assertEqual(len(MODEL_REGISTRY), 6)
+        """MODEL_REGISTRY preserves 5 API tiers (Argon retired into Neon); gemini-desktop-app lives in EXTERNAL_WORKERS with $0.00 cost."""
+        self.assertEqual(len(MODEL_REGISTRY), 5)
+        self.assertNotIn("gemini-4-argon", MODEL_REGISTRY)
         self.assertIn("gemini-desktop-app", EXTERNAL_WORKERS)
         self.assertNotIn("gemini-desktop-app", MODEL_REGISTRY)
 
@@ -2890,7 +2891,8 @@ class TestDesktopServerRESTSSEAndDashboard(unittest.TestCase):
         st_m, _, models_data = self._request("GET", "/api/models")
         self.assertEqual(st_m, 200)
         self.assertIn("gemini-desktop-app", models_data["external_workers"])
-        self.assertEqual(len(models_data["models"]), 6)
+        self.assertEqual(len(models_data["models"]), 5)
+        self.assertNotIn("gemini-4-argon", models_data["models"])
 
         st_d, _, doc_data = self._request("GET", "/api/desktop/status?driver=mock")
         self.assertEqual(st_d, 200)
@@ -4249,6 +4251,422 @@ class TestAllowEditsAndTimeoutTelemetry(unittest.TestCase):
             self.assertIn("Failed to attach workspace", str(ctx.exception))
             self.assertEqual(perm_fail_bridge.attach_calls, 3)
             self.assertEqual(perm_fail_bridge.write_calls, 0)
+
+
+class TestGemini1153BackgroundFocusAndAXHydration(unittest.TestCase):
+    """Regression tests for TASK-68 Gemini.app 1.153.4.1690 background focus & AX hydration fixes."""
+
+    @staticmethod
+    def _build_fake_ax_bridge(nodes: dict[int, dict[str, Any]], event_log: list[tuple[Any, ...]] | None = None):
+        bridge = dw._MacOSAXBridge.__new__(dw._MacOSAXBridge)
+        handles: dict[int, tuple[str, Any]] = {}
+        next_id = [9000]
+        log = event_log if event_log is not None else []
+
+        def _alloc(kind: str, val: Any) -> int:
+            next_id[0] += 1
+            handles[next_id[0]] = (kind, val)
+            return next_id[0]
+
+        bridge._attrs = {
+            name: _alloc("attr", name)
+            for name in (
+                "AXWindows",
+                "AXChildren",
+                "AXRole",
+                "AXSubrole",
+                "AXIdentifier",
+                "AXDescription",
+                "AXTitle",
+                "AXValue",
+                "AXEnabled",
+                "AXHidden",
+                "AXFrontmost",
+                "AXMenuBar",
+                "AXPress",
+            )
+        }
+        bridge._k_true = _alloc("bool", True)
+        bridge._k_false = _alloc("bool", False)
+
+        class _CF:
+            def CFGetTypeID(self, ref: int) -> int:
+                return {"str": 1, "arr": 2, "bool": 3}.get(handles.get(ref, ("", None))[0], 0)
+
+            def CFStringGetTypeID(self) -> int:
+                return 1
+
+            def CFArrayGetTypeID(self) -> int:
+                return 2
+
+            def CFBooleanGetTypeID(self) -> int:
+                return 3
+
+            def CFStringCreateWithCString(self, _a, raw_bytes: bytes, _e: int) -> int:
+                return _alloc("str", raw_bytes.decode("utf-8"))
+
+            def CFStringGetLength(self, ref: int) -> int:
+                return len(handles[ref][1])
+
+            def CFStringGetMaximumSizeForEncoding(self, length: int, _e: int) -> int:
+                return length * 4 + 1
+
+            def CFStringGetCString(self, ref: int, buf, max_bytes: int, _e: int) -> bool:
+                raw = handles[ref][1].encode("utf-8")[: max_bytes - 1]
+                buf[0 : len(raw) + 1] = raw + b"\x00"
+                return True
+
+            def CFBooleanGetValue(self, ref: int) -> bool:
+                return bool(handles[ref][1])
+
+            def CFArrayGetCount(self, ref: int) -> int:
+                return len(handles[ref][1])
+
+            def CFArrayGetValueAtIndex(self, ref: int, idx: int) -> int:
+                return int(handles[ref][1][idx])
+
+            def CFRetain(self, ref: int) -> int:
+                return ref
+
+            def CFRelease(self, _ref: int) -> None:
+                return None
+
+        class _AX:
+            def AXUIElementCreateApplication(self, pid: int) -> int:
+                return int(pid)
+
+            def AXUIElementSetMessagingTimeout(self, _app: int, _t: float) -> int:
+                return 0
+
+            def AXUIElementCopyAttributeValue(self, el: int, attr_ref: int, out_ref) -> int:
+                attr_name = handles[attr_ref][1]
+                node = nodes.get(el, {})
+                if attr_name not in node:
+                    return -25212
+                val = node[attr_name]
+                if isinstance(val, bool):
+                    out_ref._obj.value = _alloc("bool", val)
+                elif isinstance(val, str):
+                    out_ref._obj.value = _alloc("str", val)
+                elif isinstance(val, int):
+                    out_ref._obj.value = val
+                elif isinstance(val, list):
+                    out_ref._obj.value = _alloc("arr", val)
+                return 0
+
+            def AXUIElementSetAttributeValue(self, el: int, attr_ref: int, val_ref: int) -> int:
+                attr_name = handles[attr_ref][1]
+                kind, val = handles.get(val_ref, ("", None))
+                if kind == "bool":
+                    log.append(("set_attr", el, attr_name, bool(val)))
+                    if el in nodes:
+                        nodes[el][attr_name] = bool(val)
+                    # Setting AXFrontmost=True on prev_pid clears AXFrontmost on other apps (WindowServer behavior)
+                    if attr_name == "AXFrontmost" and val is True:
+                        for other_pid, other_node in nodes.items():
+                            if other_pid != el and "AXFrontmost" in other_node:
+                                other_node["AXFrontmost"] = False
+                return 0
+
+            def AXUIElementPerformAction(self, el: int, action_ref: int) -> int:
+                act_name = handles[action_ref][1]
+                log.append(("action", el, act_name))
+                if el == 312 and act_name == "AXPress":
+                    # Simulate Gemini 1.153.4.1690 opening OmnichatWindow, unhiding, and hijacking frontmost
+                    nodes[4242]["AXWindows"] = [201]
+                    nodes[4242]["AXHidden"] = False
+                    nodes[4242]["AXFrontmost"] = True
+                    nodes[7777]["AXFrontmost"] = False
+                return 0
+
+        bridge.cf = _CF()
+        bridge.ax = _AX()
+        bridge.cg = None
+        return bridge
+
+    def test_open_app_window_silent_prehides_and_restores_prev_pid_on_frontmost_flip(self):
+        """open_app_window_silent calls set_hidden BEFORE File->Open App, keeps hiding during polling, and restores prev_pid on frontmost flip."""
+        nodes: dict[int, dict[str, Any]] = {
+            4242: {"AXWindows": [200], "AXHidden": False, "AXFrontmost": False, "AXMenuBar": 300},
+            7777: {"AXFrontmost": True},
+            200: {"AXRole": "AXWindow", "AXSubrole": "AXSystemDialog", "AXTitle": "Gemini Mini Chat — New chat"},
+            201: {"AXRole": "AXWindow", "AXSubrole": "AXStandardWindow", "AXTitle": "Gemini — New chat"},
+            300: {"AXRole": "AXMenuBar", "AXChildren": [310]},
+            310: {"AXRole": "AXMenuBarItem", "AXTitle": "File", "AXChildren": [311]},
+            311: {"AXRole": "AXMenu", "AXChildren": [312]},
+            312: {"AXRole": "AXMenuItem", "AXTitle": "Open App", "AXEnabled": True},
+        }
+        event_log: list[tuple[Any, ...]] = []
+        bridge = self._build_fake_ax_bridge(nodes, event_log)
+
+        with mock.patch("desktop_worker.time.sleep", return_value=None):
+            ok = bridge.open_app_window_silent(4242, keep_hidden=True, wait_s=1.0, prev_pid=7777)
+
+        self.assertTrue(ok)
+        self.assertTrue(bridge.has_usable_background_window(4242))
+        self.assertTrue(bridge.is_hidden(4242))
+        self.assertFalse(bridge.is_frontmost(4242))
+        self.assertTrue(nodes[7777]["AXFrontmost"])
+
+        press_idx = event_log.index(("action", 312, "AXPress"))
+        pre_hide_indices = [
+            i for i, ev in enumerate(event_log)
+            if ev == ("set_attr", 4242, "AXHidden", True) and i < press_idx
+        ]
+        post_hide_indices = [
+            i for i, ev in enumerate(event_log)
+            if ev == ("set_attr", 4242, "AXHidden", True) and i > press_idx
+        ]
+        restore_indices = [
+            i for i, ev in enumerate(event_log)
+            if ev == ("set_attr", 7777, "AXFrontmost", True) and i > press_idx
+        ]
+        self.assertTrue(pre_hide_indices, "set_hidden(pid, True) must be called BEFORE pressing File -> Open App")
+        self.assertTrue(post_hide_indices, "set_hidden(pid, True) must be enforced continuously during polling/settle")
+        self.assertTrue(restore_indices, "prev_pid must be restored when is_frontmost(pid) flips True")
+
+    def test_execute_via_native_ax_background_existing_unhidden_omnichat_enforces_keep_hidden_and_restores_focus(self):
+        """When an unhidden OmnichatWindow already exists (not was_hidden), keep_hidden=True is enforced, prev_pid captured upfront, and focus restored."""
+        with tempfile.TemporaryDirectory() as tmp_logs, tempfile.TemporaryDirectory() as tmp_app:
+            fake_app = Path(tmp_app) / "Gemini.app"
+            (fake_app / "Contents").mkdir(parents=True)
+            diag_log = Path(tmp_logs) / "diagnostic-task.log"
+            diag_log.write_text("boot\n", encoding="utf-8")
+
+            drv = MacOSGeminiDriver()
+            job_id = "dsk-unhidden-omni-01"
+            req = DesktopJobRequest(
+                job_id=job_id,
+                prompt="Existing unhidden window test",
+                driver="macos_ax",
+                mode="chat",
+                background=True,
+                timeout_sec=15,
+            )
+            framed = build_sentinel_prompt(job_id, req.prompt, mode="chat")
+            expected_md = (
+                f"{SentinelEnvelope.start_marker(job_id)}\n"
+                "## Executive Summary\nRestored cleanly.\n"
+                f"{SentinelEnvelope.done_marker(job_id)}"
+            )
+
+            call_seq: list[tuple[Any, ...]] = []
+
+            class _ExistingUnhiddenBridge:
+                def __init__(self) -> None:
+                    self._hidden = False  # Starts unhidden (not was_hidden)!
+                    self._frontmost = False
+                    self.active_frontmost = 7777
+
+                def is_hidden(self, _pid: int) -> bool:
+                    return self._hidden
+
+                def set_hidden(self, pid: int, hidden: bool = True) -> bool:
+                    call_seq.append(("set_hidden", pid, bool(hidden)))
+                    self._hidden = bool(hidden)
+                    return True
+
+                def is_frontmost(self, _pid: int) -> bool:
+                    return self._frontmost
+
+                def _activate_pid(self, pid: int) -> bool:
+                    call_seq.append(("activate_pid", pid))
+                    self.active_frontmost = pid
+                    self._frontmost = (pid == 4242)
+                    return True
+
+                def has_usable_background_window(self, _pid: int) -> bool:
+                    return True
+
+                def has_window(self, _pid: int) -> bool:
+                    return True
+
+                def open_app_window_silent(self, *_args, **_kwargs) -> bool:
+                    raise AssertionError("Should not open window when usable OmnichatWindow already exists")
+
+                def ensure_mode(self, _pid: int, _mode: str, background: bool = False) -> bool:
+                    return background is True
+
+                def write_prompt_and_submit(self, _pid: int, text: str) -> tuple[bool, bool]:
+                    # Simulate a momentary frontmost flip during AXValue write
+                    self._frontmost = True
+                    return (text == framed), True
+
+                def poll_chat(self, _pid: int) -> dict[str, Any]:
+                    return {"has_window": True, "busy": False, "text": expected_md, "confirmation_card": None}
+
+            ax = _ExistingUnhiddenBridge()
+
+            def _fake_frontmost() -> int:
+                call_seq.append(("get_frontmost_pid", ax.active_frontmost))
+                return ax.active_frontmost
+
+            with mock.patch.dict(os.environ, {"GEMINI_DIAGNOSTIC_LOG_DIR": tmp_logs}, clear=False), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_screen_locked", return_value="unlocked"), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_accessibility", return_value="granted"), \
+                 mock.patch.object(
+                     drv,
+                     "discover_app",
+                     return_value={
+                         "app_detected": True,
+                         "app_name": "Gemini",
+                         "app_path": str(fake_app),
+                         "bundle_id": "com.google.GeminiMacOS",
+                         "app_version": "1.153.4.1690",
+                         "app_running": True,
+                         "is_pwa": False,
+                     },
+                 ), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_orca", return_value=None), \
+                 mock.patch.object(MacOSGeminiDriver, "_find_running_pid", return_value=4242), \
+                 mock.patch.object(MacOSGeminiDriver, "_get_frontmost_pid", side_effect=_fake_frontmost), \
+                 mock.patch.object(dw._MacOSAXBridge, "get_instance", return_value=ax), \
+                 mock.patch("desktop_worker.time.sleep", return_value=None):
+                raw_text, meta = drv.execute_prompt(framed, job_id, req, threading.Event())
+
+            self.assertEqual(raw_text, expected_md)
+            self.assertTrue(meta["background"])
+            self.assertTrue(ax._hidden, "keep_hidden=True must keep Gemini.app AXHidden=True")
+            self.assertFalse(ax._frontmost)
+            self.assertEqual(ax.active_frontmost, 7777)
+
+            # Verify prev_pid was captured upfront BEFORE set_hidden(4242, True)
+            get_idx = next(i for i, ev in enumerate(call_seq) if ev[0] == "get_frontmost_pid")
+            hide_idx = next(i for i, ev in enumerate(call_seq) if ev == ("set_hidden", 4242, True))
+            self.assertLess(get_idx, hide_idx, "prev_pid must be captured upfront before hiding an unhidden window")
+            self.assertIn(("activate_pid", 7777), call_seq)
+
+    def test_post_done_empty_expanded_hydration_window_and_static_text_axdescription(self):
+        """post_done_empty tolerates up to 7 empty polls (~2.8s hydration window) before failing on 8, and AXStaticText.AXDescription extracts without copy-button-copy-button."""
+        job_id = "dsk-hydration-01"
+        expected_md = (
+            f"{SentinelEnvelope.start_marker(job_id)}\n"
+            "## Executive Summary\nHydrated from AXStaticText.AXDescription.\n"
+            f"{SentinelEnvelope.done_marker(job_id)}"
+        )
+
+        # Part A: Verify poll_chat extracts AXStaticText.AXDescription when copy-button-copy-button is absent
+        nodes: dict[int, dict[str, Any]] = {
+            4242: {"AXWindows": [201], "AXHidden": True, "AXFrontmost": False},
+            201: {"AXRole": "AXWindow", "AXSubrole": "AXStandardWindow", "AXTitle": "Gemini — Task", "AXChildren": [501, 502]},
+            # Note: NO copy-button-copy-button anywhere in the AX tree!
+            501: {"AXRole": "AXButton", "AXIdentifier": "copy-button", "AXDescription": "Copy response"},
+            502: {"AXRole": "AXStaticText", "AXValue": "", "AXDescription": expected_md},
+        }
+        bridge = self._build_fake_ax_bridge(nodes)
+        polled = bridge.poll_chat(4242)
+        self.assertTrue(polled["has_window"])
+        self.assertFalse(polled["busy"])
+        self.assertTrue(polled["has_copy_button"])
+        self.assertIn(expected_md, polled["text"])
+
+        # Part B: Verify post_done_empty waits across 7 empty polls and succeeds on the 8th poll,
+        # and only raises RuntimeError if empty across all 8 iterations (post_done_empty >= 8).
+        with tempfile.TemporaryDirectory() as tmp_logs:
+            drv = MacOSGeminiDriver()
+            req = DesktopJobRequest(
+                job_id=job_id,
+                prompt="Hydration window test",
+                driver="macos_ax",
+                mode="chat",
+                background=True,
+                timeout_sec=30,
+            )
+
+            class _DelayedHydrationBridge:
+                def __init__(self, succeed_after_empty: int | None) -> None:
+                    self.succeed_after_empty = succeed_after_empty
+                    self.poll_count = 0
+                    self.hidden_calls = 0
+
+                def is_hidden(self, _pid: int) -> bool:
+                    return True
+
+                def set_hidden(self, _pid: int, _hidden: bool = True) -> bool:
+                    self.hidden_calls += 1
+                    return True
+
+                def is_frontmost(self, _pid: int) -> bool:
+                    return False
+
+                def has_usable_background_window(self, _pid: int) -> bool:
+                    return True
+
+                def write_prompt_and_submit(self, _pid: int, _text: str) -> tuple[bool, bool]:
+                    return True, True
+
+                def poll_chat(self, _pid: int) -> dict[str, Any]:
+                    self.poll_count += 1
+                    if self.succeed_after_empty is not None and self.poll_count > self.succeed_after_empty:
+                        return {"has_window": True, "busy": False, "text": expected_md, "confirmation_card": None}
+                    return {"has_window": True, "busy": False, "text": "", "confirmation_card": None}
+
+            def _wait_done(*, log_state, **_kwargs):
+                log_state["saw_done"] = True
+                return None
+
+            # 1. Succeeds when SwiftUI AX hydrates after 7 empty post-done polls (would have failed under old limit=4)
+            ok_bridge = _DelayedHydrationBridge(succeed_after_empty=7)
+            with mock.patch.dict(os.environ, {"GEMINI_DIAGNOSTIC_LOG_DIR": tmp_logs}, clear=False), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_screen_locked", return_value="unlocked"), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_accessibility", return_value="granted"), \
+                 mock.patch.object(
+                     drv,
+                     "discover_app",
+                     return_value={
+                         "app_detected": True,
+                         "app_name": "Gemini",
+                         "app_path": "/Applications/Gemini.app",
+                         "bundle_id": "com.google.GeminiMacOS",
+                         "app_version": "1.153.4.1690",
+                         "app_running": True,
+                         "is_pwa": False,
+                     },
+                 ), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_orca", return_value=None), \
+                 mock.patch.object(MacOSGeminiDriver, "_find_running_pid", return_value=4242), \
+                 mock.patch.object(dw._MacOSAXBridge, "get_instance", return_value=ok_bridge), \
+                 mock.patch.object(drv, "_wait_via_diagnostic_log", side_effect=_wait_done), \
+                 mock.patch("desktop_worker.time.sleep", return_value=None):
+                cancel_ev = threading.Event()
+                with mock.patch.object(cancel_ev, "wait", return_value=False) as mock_wait:
+                    raw_text, _meta = drv.execute_prompt("prompt", job_id, req, cancel_ev)
+
+            self.assertEqual(raw_text, expected_md)
+            self.assertEqual(ok_bridge.poll_count, 8)
+            wait_durations = [c.args[0] for c in mock_wait.call_args_list if c.args]
+            self.assertEqual(wait_durations.count(0.35), 7)
+
+            # 2. Fails fast once post_done_empty reaches 8 iterations (~2.8s)
+            fail_bridge = _DelayedHydrationBridge(succeed_after_empty=None)
+            with mock.patch.dict(os.environ, {"GEMINI_DIAGNOSTIC_LOG_DIR": tmp_logs}, clear=False), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_screen_locked", return_value="unlocked"), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_accessibility", return_value="granted"), \
+                 mock.patch.object(
+                     drv,
+                     "discover_app",
+                     return_value={
+                         "app_detected": True,
+                         "app_name": "Gemini",
+                         "app_path": "/Applications/Gemini.app",
+                         "bundle_id": "com.google.GeminiMacOS",
+                         "app_version": "1.153.4.1690",
+                         "app_running": True,
+                         "is_pwa": False,
+                     },
+                 ), \
+                 mock.patch.object(MacOSGeminiDriver, "_check_orca", return_value=None), \
+                 mock.patch.object(MacOSGeminiDriver, "_find_running_pid", return_value=4242), \
+                 mock.patch.object(dw._MacOSAXBridge, "get_instance", return_value=fail_bridge), \
+                 mock.patch.object(drv, "_wait_via_diagnostic_log", side_effect=_wait_done), \
+                 mock.patch("desktop_worker.time.sleep", return_value=None):
+                cancel_ev2 = threading.Event()
+                with mock.patch.object(cancel_ev2, "wait", return_value=False):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        drv.execute_prompt("prompt", job_id, req, cancel_ev2)
+
+            self.assertIn("yielded no AX response in background mode", str(ctx.exception))
+            self.assertEqual(fail_bridge.poll_count, 8)
 
 
 if __name__ == "__main__":
