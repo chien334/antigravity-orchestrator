@@ -44,7 +44,7 @@ class TestConditionalGateAndGuardrails(unittest.TestCase):
     """1. Conditional Gate (desktop_available=False vs True), allow_edits, Rule 1 & Rule 2."""
 
     def test_desktop_unavailable_routes_100_percent_pure_api(self):
-        """When desktop_available=False, 100% of tasks match pure API (Neon/Hydrogen/Carbon/Flash) with zero desktop assignments."""
+        """When desktop_available=False, 100% of tasks match pure API (Neon/Hydrogen/Carbon) with zero desktop assignments and OpenCode disabled."""
         cases = [
             # (kwargs, expected_model, expected_effort)
             ({"agent_type": "spec-engineer", "complexity": "high"}, "gemini-4-neon", "high"),
@@ -54,8 +54,8 @@ class TestConditionalGateAndGuardrails(unittest.TestCase):
             ({"agent_type": "builder", "complexity": "medium", "file_count": 2}, "gemini-4-hydrogen", "high"),
             ({"agent_type": "builder", "complexity": "medium", "file_count": 5}, "gemini-4-neon", "high"),
             ({"agent_type": "test-engineer", "complexity": "medium"}, "gemini-4-hydrogen", "high"),
-            ({"agent_type": "code-simplifier", "complexity": "low"}, "gemini-3.8-flash", None),
-            ({"agent_type": "doc-generator", "complexity": "low"}, "gemini-3.8-flash", None),
+            ({"agent_type": "code-simplifier", "complexity": "low"}, "gemini-4-hydrogen", "low"),
+            ({"agent_type": "doc-generator", "complexity": "low"}, "gemini-4-hydrogen", "low"),
             ({"agent_type": "security-auditor", "complexity": "critical"}, "gemini-4-carbon", "high"),
             # Even when prefer_desktop / hybrid_desktop requested, desktop_available=False keeps API
             ({"agent_type": "spec-engineer", "complexity": "high", "budget_mode": "hybrid_desktop", "prefer_desktop": True}, "gemini-4-neon", "high"),
@@ -64,7 +64,7 @@ class TestConditionalGateAndGuardrails(unittest.TestCase):
 
         for kwargs, exp_model, exp_effort in cases:
             with self.subTest(kwargs=kwargs):
-                rec = recommend_model(desktop_available=False, **kwargs)["recommendation"]
+                rec = recommend_model(desktop_available=False, opencode_available=False, **kwargs)["recommendation"]
                 self.assertEqual(rec["model"], exp_model)
                 self.assertEqual(rec["recommended_model"], exp_model)
                 self.assertEqual(rec["reasoning_effort"], exp_effort)
@@ -316,7 +316,7 @@ class TestAllocateDagModels6040AndMutex(unittest.TestCase):
         off_by_id = {a["task_id"]: a for a in res_off["allocations"]}
         self.assertEqual(off_by_id["T-SPEC"]["model"], "gemini-4-neon")
         self.assertEqual(off_by_id["T-BLD-2"]["model"], "gemini-4-hydrogen")
-        self.assertEqual(off_by_id["T-DOC"]["model"], "gemini-3.8-flash")
+        self.assertEqual(off_by_id["T-DOC"]["model"], "gemini-4-hydrogen")
         self.assertEqual(off_by_id["T-SEC"]["model"], "gemini-4-carbon")
 
     def test_exact_60_percent_split_on_10_eligible_sequential_tasks(self):
@@ -397,6 +397,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             st, data_on = self._post("/api/router/recommend", {
                 "agent_type": "spec-engineer",
                 "complexity": "high",
+                "opencode_available": False,
             })
             self.assertEqual(st, 200)
             self.assertEqual(data_on["recommendation"]["model"], "gemini-desktop-app")
@@ -407,6 +408,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             st, data_off = self._post("/api/router/recommend", {
                 "agent_type": "spec-engineer",
                 "complexity": "high",
+                "opencode_available": False,
             })
             self.assertEqual(st, 200)
             self.assertEqual(data_off["recommendation"]["model"], "gemini-4-neon")
@@ -427,6 +429,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             st, data_locked = self._post("/api/router/recommend", {
                 "agent_type": "task-planner",
                 "complexity": "medium",
+                "opencode_available": False,
             })
             self.assertEqual(st, 200)
             self.assertEqual(data_locked["recommendation"]["model"], "gemini-4-neon")
@@ -498,6 +501,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
                 sys.executable, cli_path, "--url", self.base_url, "allocate-dag",
                 "--desktop-available",
                 "--target-desktop-share", "0.60",
+                "--no-opencode",
                 "--apply",
                 "--json",
             ],
@@ -523,6 +527,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
                 sys.executable, cli_path, "--url", self.base_url, "allocate-dag",
                 "--desktop-available",
                 "--target-desktop-share", "0.60",
+                "--no-opencode",
                 "--format", "text",
             ],
             capture_output=True, text=True, check=True,
@@ -534,7 +539,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
         proc_no_desk = subprocess.run(
             [
                 sys.executable, cli_path, "--url", self.base_url, "recommend",
-                "--agent", "spec-engineer", "--complexity", "high", "--no-desktop", "--json",
+                "--agent", "spec-engineer", "--complexity", "high", "--no-desktop", "--no-opencode", "--json",
             ],
             capture_output=True, text=True, check=True,
         )
@@ -543,7 +548,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
         proc_with_desk = subprocess.run(
             [
                 sys.executable, cli_path, "--url", self.base_url, "recommend",
-                "--agent", "spec-engineer", "--complexity", "high", "--desktop-available", "--json",
+                "--agent", "spec-engineer", "--complexity", "high", "--desktop-available", "--no-opencode", "--json",
             ],
             capture_output=True, text=True, check=True,
         )
@@ -599,7 +604,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
         }
 
         with mock.patch.object(GLOBAL_STORE, "get_desktop_status", return_value=ready_payload):
-            pf_on = client.preflight(auto_start=False, workspace=".")
+            pf_on = client.preflight(auto_start=False, workspace=".", no_opencode=True)
             self.assertEqual(pf_on["status"], "ok")
             self.assertTrue(pf_on["server_reachable"])
             self.assertTrue(pf_on["desktop_ready"])
@@ -632,7 +637,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             self.assertIn("invoke_subagent", text_on)
 
         with mock.patch.object(GLOBAL_STORE, "get_desktop_status", return_value=offline_payload):
-            pf_off = client.preflight(auto_start=False, workspace=".")
+            pf_off = client.preflight(auto_start=False, workspace=".", no_opencode=True)
             self.assertEqual(pf_off["status"], "ok")
             self.assertTrue(pf_off["server_reachable"])
             self.assertFalse(pf_off["desktop_ready"])
@@ -648,12 +653,33 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
     def test_sdk_preflight_auto_start_and_unreachable_fallback(self):
         """preflight handles auto_start=False cleanly and attempts auto-start when local server is down."""
         dead_client = OrchestratorClient(base_url="http://127.0.0.1:19847")
-        res_dead = dead_client.preflight(auto_start=False)
+        res_dead = dead_client.preflight(auto_start=False, no_opencode=True)
         self.assertEqual(res_dead["status"], "ok")
         self.assertFalse(res_dead["server_reachable"])
         self.assertFalse(res_dead["server_auto_started"])
         self.assertFalse(res_dead["desktop_ready"])
         self.assertEqual(res_dead["execution_mode"], "API_ONLY_100")
+
+        # Offline OpenCode probe: when the local binary is mocked ready and
+        # no_opencode=False, preflight promotes to HYBRID_OPENCODE.
+        with mock.patch(
+            "client._probe_local_opencode",
+            return_value={
+                "available": True,
+                "ready": True,
+                "binary": "/usr/bin/opencode",
+                "version": "1.2.3",
+                "max_concurrency": 4,
+                "models_count": 18,
+            },
+        ):
+            res_dead_oc = dead_client.preflight(auto_start=False)
+        self.assertEqual(res_dead_oc["status"], "ok")
+        self.assertFalse(res_dead_oc["server_reachable"])
+        self.assertFalse(res_dead_oc["desktop_ready"])
+        self.assertTrue(res_dead_oc["opencode_ready"])
+        self.assertEqual(res_dead_oc["execution_mode"], "HYBRID_OPENCODE")
+        self.assertIn("EXECUTION_MODE: HYBRID_OPENCODE", res_dead_oc["execution_banner"])
 
         # Verify auto_start=True launches detached server.py and waits for health
         with tempfile.NamedTemporaryFile(suffix=".py") as tmp_srv:
@@ -744,7 +770,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             proc_txt = subprocess.run(
                 [
                     sys.executable, cli_path, "--url", self.base_url,
-                    "preflight", "--no-auto-start", "--workspace", ".", "--tasks-json", tasks_payload,
+                    "preflight", "--no-auto-start", "--no-opencode", "--workspace", ".", "--tasks-json", tasks_payload,
                 ],
                 capture_output=True, text=True, check=True,
             )
@@ -758,7 +784,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             proc_json = subprocess.run(
                 [
                     sys.executable, cli_path, "--url", self.base_url,
-                    "preflight", "--no-auto-start", "--tasks-json", tasks_payload, "--json",
+                    "preflight", "--no-auto-start", "--no-opencode", "--tasks-json", tasks_payload, "--json",
                 ],
                 capture_output=True, text=True, check=True,
             )
@@ -773,7 +799,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             proc_locked = subprocess.run(
                 [
                     sys.executable, cli_path, "--url", self.base_url,
-                    "preflight", "--no-auto-start", "--tasks-json", tasks_payload,
+                    "preflight", "--no-auto-start", "--no-opencode", "--tasks-json", tasks_payload,
                 ],
                 capture_output=True, text=True, check=True,
             )
@@ -785,7 +811,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
             proc_locked_json = subprocess.run(
                 [
                     sys.executable, cli_path, "--url", self.base_url,
-                    "preflight", "--no-auto-start", "--tasks-json", tasks_payload, "--json",
+                    "preflight", "--no-auto-start", "--no-opencode", "--tasks-json", tasks_payload, "--json",
                 ],
                 capture_output=True, text=True, check=True,
             )

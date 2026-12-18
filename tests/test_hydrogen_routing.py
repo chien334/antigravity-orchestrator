@@ -232,12 +232,14 @@ class TestHydrogenCatalogPricingAndEffort(unittest.TestCase):
         self.assertTrue(valid)
         self.assertEqual(norm, "xhigh")
 
-        # Flash models do not support reasoning efforts
-        valid, norm = validate_reasoning_effort("gemini-3.8-flash", "xhigh", clamp=True)
+        # OpenCode models enforce per-model effort support; 'none' is only valid on hy4-flash
+        valid, norm = validate_reasoning_effort("opencode-go/hy4-flash", "none")
+        self.assertTrue(valid)
+        self.assertEqual(norm, "none")
+        valid, norm = validate_reasoning_effort("opencode-go/glm-5.3", "none")
         self.assertFalse(valid)
         self.assertIsNone(norm)
-
-        valid, norm = validate_reasoning_effort("gemini-3.8-flash-lite", "xhigh", clamp=True)
+        valid, norm = validate_reasoning_effort("opencode-go/glm-5.3", "medium")
         self.assertFalse(valid)
         self.assertIsNone(norm)
 
@@ -257,7 +259,7 @@ class Test5TierSmartRouterAndBudgetModes(unittest.TestCase):
         self.assertEqual(rec_builder["recommendation"]["model"], "gemini-4-hydrogen")
         self.assertEqual(rec_builder["recommendation"]["reasoning_effort"], "high")
         self.assertEqual(rec_builder["recommendation"]["tier"], "high_throughput")
-        self.assertEqual(rec_builder["recommendation"]["fallback_model"], "gemini-3.8-flash")
+        self.assertEqual(rec_builder["recommendation"]["fallback_model"], "gemini-4-neon")
 
         rec_tester = recommend_model("test-engineer", complexity="medium")
         self.assertEqual(rec_tester["recommendation"]["model"], "gemini-4-hydrogen")
@@ -281,11 +283,11 @@ class Test5TierSmartRouterAndBudgetModes(unittest.TestCase):
         rec_rev = recommend_model("code-reviewer", complexity="medium")
         self.assertEqual(rec_rev["recommendation"]["model"], "gemini-4-neon")
 
-        # 3. Micro-tier / Simplifier -> gemini-3.8-flash (retired flash-lite default)
+        # 3. Micro-tier / Simplifier -> Hydrogen low (cheapest AGY fallback when OpenCode disabled)
         rec_simp = recommend_model("code-simplifier", complexity="low")
-        self.assertEqual(rec_simp["recommendation"]["model"], "gemini-3.8-flash")
-        self.assertIsNone(rec_simp["recommendation"]["reasoning_effort"])
-        self.assertEqual(rec_simp["recommendation"]["tier"], "cost_efficient")
+        self.assertEqual(rec_simp["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_simp["recommendation"]["reasoning_effort"], "low")
+        self.assertEqual(rec_simp["recommendation"]["tier"], "high_throughput")
 
     def test_router_speed_first_and_latency_sensitive_mode(self):
         """Verify speed_first and latency_sensitive modes route rapid tasks to gemini-4-hydrogen."""
@@ -328,16 +330,17 @@ class Test5TierSmartRouterAndBudgetModes(unittest.TestCase):
         self.assertEqual(rec_rev["recommendation"]["reasoning_effort"], "xhigh")
 
     def test_router_cost_saving_mode(self):
-        """Verify cost_saving mode routes implementation to Flash and planning to Hydrogen (xhigh)."""
-        # Builder in cost_saving -> gemini-3.8-flash
+        """Verify cost_saving mode routes implementation to Hydrogen medium and planning to Hydrogen (xhigh) on pure AGY fallback."""
+        # Builder in cost_saving (OpenCode disabled) -> gemini-4-hydrogen medium
         rec_b = recommend_model("builder", complexity="medium", budget_mode="cost_saving")
-        self.assertEqual(rec_b["recommendation"]["model"], "gemini-3.8-flash")
-        self.assertIsNone(rec_b["recommendation"]["reasoning_effort"])
-        self.assertEqual(rec_b["recommendation"]["tier"], "cost_efficient")
+        self.assertEqual(rec_b["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_b["recommendation"]["reasoning_effort"], "medium")
+        self.assertEqual(rec_b["recommendation"]["tier"], "high_throughput")
 
-        # Test engineer in cost_saving -> gemini-3.8-flash
+        # Test engineer in cost_saving -> gemini-4-hydrogen medium
         rec_t = recommend_model("test-engineer", complexity="medium", budget_mode="cost_first")
-        self.assertEqual(rec_t["recommendation"]["model"], "gemini-3.8-flash")
+        self.assertEqual(rec_t["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_t["recommendation"]["reasoning_effort"], "medium")
 
         # Task planner high complexity offloads to Hydrogen (xhigh) in cost_saving
         rec_p = recommend_model("task-planner", complexity="high", budget_mode="cost_saving")
@@ -682,22 +685,34 @@ class TestHydrogenSDKAndCLISubprocess(unittest.TestCase):
         self.assertEqual(res["task"]["reasoning_effort"], "xhigh")
 
         # 2. recommend with budget_mode="speed_first" (explicit pure-API mode)
-        rec_spd = client.recommend(agent_type="builder", budget_mode="speed_first", desktop_available=False)
+        rec_spd = client.recommend(
+            agent_type="builder", budget_mode="speed_first",
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec_spd["status"], "ok")
         self.assertEqual(rec_spd["recommendation"]["model"], "gemini-4-hydrogen")
 
         # 3. recommend with retry_count=1 -> elevated xhigh
-        rec_retry1 = client.recommend(agent_type="builder", retry_count=1, desktop_available=False)
+        rec_retry1 = client.recommend(
+            agent_type="builder", retry_count=1,
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec_retry1["recommendation"]["model"], "gemini-4-hydrogen")
         self.assertEqual(rec_retry1["recommendation"]["reasoning_effort"], "xhigh")
 
         # 4. recommend with retry_count=2 -> Circuit breaker Stage 2 escalated to Neon
-        rec_retry2 = client.recommend(agent_type="builder", retry_count=2, desktop_available=False)
+        rec_retry2 = client.recommend(
+            agent_type="builder", retry_count=2,
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec_retry2["recommendation"]["model"], "gemini-4-neon")
         self.assertEqual(rec_retry2["recommendation"]["reasoning_effort"], "high")
 
         # 5. recommend with retry_count=3 -> Circuit breaker Stage 3 tripped to Carbon
-        rec_retry3 = client.recommend(agent_type="builder", retry_count=3, desktop_available=False)
+        rec_retry3 = client.recommend(
+            agent_type="builder", retry_count=3,
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec_retry3["recommendation"]["model"], "gemini-4-carbon")
         self.assertEqual(rec_retry3["recommendation"]["reasoning_effort"], "high")
 

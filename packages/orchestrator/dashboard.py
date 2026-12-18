@@ -1,8 +1,9 @@
 """
 Web Dashboard for Antigravity Multi-Agent Orchestrator.
-Exposes DASHBOARD_HTML: str containing upgraded dark-mode UI with Gemini 4 Carbon & Hydrogen styling,
-Per-Model Financial Analytics (5-Tier Periodic Table Architecture), Interactive Zero-Dependency SVG DAG Visualizer,
-and Smart Model Router Sandbox with Fast-Retry Circuit Breaker.
+Exposes DASHBOARD_HTML: str containing upgraded dark-mode UI with AGY (Carbon/Neon/Hydrogen)
+and OpenCode Go CLI channel styling, Per-Model Financial Analytics, Interactive Zero-Dependency
+SVG DAG Visualizer, OpenCode Worker Control Center, and Smart Model Router Sandbox with
+Fast-Retry Circuit Breaker and multi-channel allowance balancing.
 """
 
 DASHBOARD_HTML = """<!DOCTYPE html>
@@ -119,7 +120,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/30">Gemini 4 Carbon</span>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold border border-rose-500/50 flex items-center gap-1 shadow-sm shadow-rose-500/20" style="border-color: rgba(244, 63, 94, 0.5); box-shadow: 0 0 10px rgba(244, 63, 94, 0.22);"><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" style="background-color: #f43f5e;"></span>✦ Gemini 4 Neon</span>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/40 flex items-center gap-1 shadow-sm shadow-cyan-500/10"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" style="background-color: #06b6d4;"></span>⚡ Gemini 4 Hydrogen</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 font-medium border border-indigo-500/20">5-Tier Fleet</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-medium border border-amber-500/30">OpenCode Go CLI</span>
           </div>
           <p class="text-xs text-slate-400 truncate">1-Agent = 1-Skill Real-Time Execution Engine &middot; Autonomous Multi-Model Fleet</p>
         </div>
@@ -130,6 +131,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <button id="desktop-status-pill" onclick="openDesktopModal()" class="px-3 py-1.5 rounded-lg bg-teal-950/50 hover:bg-teal-900/60 text-teal-200 border border-teal-500/40 text-xs font-semibold flex items-center space-x-2 transition shadow-sm shadow-teal-500/10" title="Open Cross-Platform Gemini Desktop Worker Bridge ($0.00 AGY API)">
           <span id="desktop-pill-dot" class="h-2 w-2 rounded-full bg-amber-400 pulse-slow"></span>
           <span id="desktop-pill-label" class="whitespace-nowrap">🖥️ Checking Desktop...</span>
+        </button>
+
+        <!-- OpenCode Go CLI Channel Status Pill -->
+        <button id="opencode-status-pill" onclick="openOpencodeModal()" class="px-3 py-1.5 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-200 border border-amber-500/40 text-xs font-semibold flex items-center space-x-2 transition shadow-sm shadow-amber-500/10" title="Open OpenCode Go CLI Worker Control Center">
+          <span id="opencode-pill-dot" class="h-2 w-2 rounded-full bg-amber-400 pulse-slow"></span>
+          <span id="opencode-pill-label" class="whitespace-nowrap">OpenCode Checking...</span>
         </button>
 
         <!-- Smart Router Sandbox Trigger Button -->
@@ -173,7 +180,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <button id="tab-btn-analytics" onclick="switchTab('analytics')" class="py-2.5 px-3 border-b-2 font-semibold text-xs sm:text-sm flex items-center space-x-2 transition border-transparent text-slate-400 hover:text-slate-200">
           <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
           <span>📊 Model Analytics</span>
-          <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-cyan-500/20 text-cyan-300 font-mono">5-Tier Fleet</span>
+          <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-cyan-500/20 text-cyan-300 font-mono">Multi-Channel</span>
         </button>
 
         <button id="tab-btn-history" onclick="switchTab('history')" class="py-2.5 px-3 border-b-2 font-semibold text-xs sm:text-sm flex items-center space-x-2 transition border-transparent text-slate-400 hover:text-slate-200">
@@ -512,7 +519,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="text-xs text-slate-400">1 USD = 25,400 VND Baseline</span>
           </div>
           <h2 class="text-lg font-bold text-white mt-1">Multi-Model Token Consumption &amp; Cache Savings Analytics</h2>
-          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), high-throughput Gemini 4 Hydrogen, Flash, and Flash-Lite tiers.</p>
+          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), high-throughput Gemini 4 Hydrogen, and the allowance-balanced OpenCode Go CLI channel.</p>
         </div>
         <div class="flex items-center space-x-2">
           <button onclick="refreshModelAnalytics()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center space-x-1.5 transition">
@@ -522,9 +529,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- 5-Model Comparative Cards Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4" id="model-analytics-cards">
-        <!-- Rendered dynamically: Carbon, Neon, Hydrogen, Flash, Flash-Lite -->
+      <!-- Multi-Channel Model Comparative Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="model-analytics-cards">
+        <!-- Rendered dynamically: AGY Carbon/Neon/Hydrogen + OpenCode Go curated models -->
       </div>
 
       <!-- Total Spend Distribution Visual Progress Bar -->
@@ -537,15 +544,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div id="bar-carbon" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%;" title="Carbon: $0.00"></div>
           <div id="bar-neon" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%; background-color: #f43f5e;" title="Neon: $0.00"></div>
           <div id="bar-hydrogen" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%; background-color: #06b6d4;" title="Hydrogen: $0.00"></div>
-          <div id="bar-flash" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%;" title="Flash: $0.00"></div>
-          <div id="bar-lite" class="bg-slate-500 h-full transition-all duration-300" style="width: 0%;" title="Flash-Lite: $0.00"></div>
+          <div id="bar-opencode" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%;" title="OpenCode Go: $0.00"></div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span><span class="text-emerald-300 font-mono text-[11px]" id="legend-carbon">Carbon: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-rose-500" style="background-color: #f43f5e;"></span><span class="text-rose-300 font-mono text-[11px]" id="legend-neon">Neon: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-cyan-500" style="background-color: #06b6d4;"></span><span class="text-cyan-300 font-mono text-[11px]" id="legend-hydrogen">Hydrogen: $0.00 (0%)</span></div>
-          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-amber-500"></span><span class="text-amber-300 font-mono text-[11px]" id="legend-flash">Flash: $0.00 (0%)</span></div>
-          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-slate-500"></span><span class="text-slate-300 font-mono text-[11px]" id="legend-lite">Flash-Lite: $0.00 (0%)</span></div>
+          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-amber-500"></span><span class="text-amber-300 font-mono text-[11px]" id="legend-opencode">OpenCode Go: $0.00 (0%)</span></div>
         </div>
       </div>
 
@@ -576,6 +581,38 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <div id="analytics-desktop-saved-vnd" class="text-sm font-semibold text-teal-400/90">~ 0 ₫</div>
           </div>
           <button onclick="openDesktopModal()" class="px-3 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/30 text-teal-200 border border-teal-500/40 text-xs font-sans font-semibold transition">
+            Open Control Center &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- OpenCode Go CLI Worker Summary Bar -->
+      <div id="analytics-opencode-summary" class="bg-gradient-to-r from-amber-950/40 via-slate-900 to-orange-950/30 border border-amber-500/30 rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+          <div class="h-9 w-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg">⚙️</div>
+          <div>
+            <div class="flex items-center space-x-2 flex-wrap gap-y-1">
+              <span class="text-xs font-bold text-amber-300 uppercase tracking-wider">OpenCode Go CLI Channel</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">Allowance-Balanced</span>
+              <span id="analytics-opencode-share-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-800/80 text-slate-400 border border-slate-700">Not Certified</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Bulk builders, testers, scouts, docs &amp; hard-reasoning offload via local `opencode run` CLI</p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-6 font-mono text-xs">
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">OpenCode Jobs</div>
+            <div id="analytics-opencode-jobs-count" class="text-base font-bold text-white">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Go Channel Spend</div>
+            <div id="analytics-opencode-cost-usd" class="text-base font-bold text-amber-300">$0.00</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Tokens Routed</div>
+            <div id="analytics-opencode-tokens" class="text-sm font-semibold text-amber-400/90">0</div>
+          </div>
+          <button onclick="openOpencodeModal()" class="px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 border border-amber-500/40 text-xs font-sans font-semibold transition">
             Open Control Center &rarr;
           </button>
         </div>
@@ -625,7 +662,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span id="hist-total-cost-usd" class="text-3xl font-extrabold font-mono text-white">$0.00</span>
           </div>
           <div id="hist-total-cost-vnd" class="text-xs font-mono text-indigo-400 mt-1">~ 0 ₫</div>
-          <div class="text-[11px] text-slate-500 mt-2">Billed token spend across all Gemini models</div>
+          <div class="text-[11px] text-slate-500 mt-2">Billed token spend across all AGY + OpenCode Go models</div>
         </div>
 
         <div class="bg-slate-900/60 border border-emerald-500/30 rounded-2xl p-5 shadow-lg">
@@ -692,8 +729,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="carbon">Gemini 4 Carbon (Frontier)</option>
               <option value="neon">Gemini 4 Neon (#1 SWE)</option>
               <option value="hydrogen">Gemini 4 Hydrogen (Ultra-Fast)</option>
-              <option value="flash">Gemini 3.8 Flash</option>
-              <option value="lite">Gemini 3.8 Flash-Lite</option>
+              <option value="opencode">OpenCode Go CLI (All Models)</option>
               <option value="desktop">Gemini Desktop App ($0 API)</option>
             </select>
           </div>
@@ -978,10 +1014,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="speed_first">Speed First (198 tok/s Workhorse)</option>
               <option value="latency_sensitive">Latency Sensitive (Fastest Response)</option>
               <option value="quality_first">Quality First (Prefer Frontier Carbon)</option>
-              <option value="cost_saving">Cost Saving (Bulk Flash Scaffolding)</option>
-              <option value="cost_first">Cost First (Max Flash Savings)</option>
+              <option value="cost_saving">Cost Saving (Bulk Bounded Scaffolding)</option>
+              <option value="cost_first">Cost First (Max Savings)</option>
               <option value="hybrid_desktop">Hybrid Desktop (Offload Heavy Synthesis)</option>
               <option value="offload_heavy_to_desktop">Offload Heavy to Desktop ($0 API)</option>
+              <option value="opencode_first">OpenCode First (Allowance-Balanced Go CLI)</option>
+              <option value="opencode_only">OpenCode Only (100% OpenCode Go CLI)</option>
+              <option value="offload_heavy_to_opencode">Offload Heavy to OpenCode Go</option>
+              <option value="hybrid_opencode">Hybrid OpenCode (Blend with AGY/Desktop)</option>
               <option value="api_only">API Only (100% Pure Cloud API)</option>
             </select>
           </div>
@@ -1039,6 +1079,62 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
         </div>
 
+        <!-- OpenCode Go CLI Channel Controls -->
+        <div class="space-y-3 bg-slate-950/50 border border-amber-500/25 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">⚙️ OpenCode Go CLI Channel</span>
+            <span class="text-[10px] text-slate-500 font-mono">ORCHESTRATOR_OPENCODE_SHARE=0.45</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label class="flex items-center space-x-2 cursor-pointer select-none">
+              <input type="checkbox" id="router-opencode-available" class="rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 w-4 h-4">
+              <span class="text-slate-300 font-medium">OpenCode CLI Available</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer select-none">
+              <input type="checkbox" id="router-prefer-opencode" class="rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 w-4 h-4">
+              <span class="text-slate-300 font-medium">Prefer OpenCode Go</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer select-none">
+              <input type="checkbox" id="router-opencode-queue-busy" class="rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 w-4 h-4">
+              <span class="text-slate-300 font-medium">OpenCode Pool Saturated</span>
+            </label>
+            <div>
+              <select id="router-opencode-model" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-200 font-mono text-[11px] focus:outline-none focus:border-amber-500">
+                <option value="">auto (select by profile)</option>
+                <option value="opencode-go/glm-5.4">opencode-go/glm-5.4</option>
+                <option value="opencode-go/glm-5.3">opencode-go/glm-5.3</option>
+                <option value="opencode-go/kimi-k3.1-pro">opencode-go/kimi-k3.1-pro</option>
+                <option value="opencode-go/qwen4-max">opencode-go/qwen4-max</option>
+                <option value="opencode-go/qwen3.8-max">opencode-go/qwen3.8-max</option>
+                <option value="opencode-go/grok-4.7">opencode-go/grok-4.7</option>
+                <option value="opencode-go/deepseek-v4-pro">opencode-go/deepseek-v4-pro</option>
+                <option value="opencode-go/minimax-m4">opencode-go/minimax-m4</option>
+                <option value="opencode-go/mimo-v2.6-pro">opencode-go/mimo-v2.6-pro</option>
+                <option value="opencode-go/deepseek-v4.1-flash">opencode-go/deepseek-v4.1-flash</option>
+                <option value="opencode-go/deepseek-v4.1-flash-fast">opencode-go/deepseek-v4.1-flash-fast</option>
+                <option value="opencode-go/gpt-5.6-luna">opencode-go/gpt-5.6-luna</option>
+                <option value="opencode-go/minimax-m3.1-flash">opencode-go/minimax-m3.1-flash</option>
+                <option value="opencode-go/qwen3.8-flash">opencode-go/qwen3.8-flash</option>
+                <option value="opencode-go/gpt-6-luna">opencode-go/gpt-6-luna</option>
+                <option value="opencode-go/claude-haiku-5-5">opencode-go/claude-haiku-5-5</option>
+                <option value="opencode-go/glm-5.3-flash">opencode-go/glm-5.3-flash</option>
+                <option value="opencode-go/hy4-flash">opencode-go/hy4-flash</option>
+              </select>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-3">
+            <label for="router-target-opencode-share" class="text-slate-300 font-semibold flex items-center space-x-2">
+              <span>🎯 Target OpenCode Go Share (API fleet):</span>
+              <span id="router-target-opencode-share-label" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">45%</span>
+            </label>
+            <div class="flex items-center space-x-2 flex-1 max-w-xs">
+              <span class="text-[10px] font-mono text-slate-500">0%</span>
+              <input type="range" id="router-target-opencode-share" min="0" max="100" step="5" value="45" oninput="onRouterOpencodeTargetShareChange(this.value)" class="w-full accent-amber-400 cursor-pointer">
+              <span class="text-[10px] font-mono text-slate-500">100%</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Evaluate Button -->
         <div class="pt-2">
           <button onclick="evaluateRouterRecommendation()" class="w-full py-2 bg-gradient-to-r from-emerald-600 via-indigo-600 to-purple-600 hover:from-emerald-500 hover:to-purple-500 text-white font-bold rounded-xl transition shadow-lg shadow-indigo-600/20 flex items-center justify-center space-x-2">
@@ -1069,6 +1165,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
 
           <p id="router-rationale" class="text-xs text-slate-300 leading-relaxed font-sans bg-slate-900/60 p-3 rounded-lg border border-slate-800/80"></p>
+          <div id="router-opencode-meta" class="hidden p-2.5 rounded-lg border border-amber-500/30 bg-amber-950/20 text-[11px] font-mono text-amber-200 space-y-1"></div>
 
           <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
             <span>Fallback Tier: <strong id="router-fallback" class="text-slate-200 font-mono">gemini-4-neon</strong></span>
@@ -1246,8 +1343,231 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- =================================================================== -->
+  <!-- MODAL: OPENCODE GO CLI WORKER CONTROL CENTER -->
+  <!-- =================================================================== -->
+  <div id="opencode-worker-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="relative w-full max-w-5xl max-h-[92vh] bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-800 bg-slate-950/75 flex items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+          <div class="h-9 w-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-lg">⚙️</div>
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+              <span>OpenCode Go CLI Worker Control Center</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">Allowance-Balanced Channel</span>
+              <span id="opencode-modal-version-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono">Detecting CLI...</span>
+            </h3>
+            <p class="text-xs text-slate-400">Dispatch coding, testing, scouting &amp; hard-reasoning work through local <code class="text-amber-300">opencode run -m provider/model[#variant] --format json --thinking --auto</code></p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2">
+          <button onclick="refreshOpencodeStatus(); refreshOpencodeJobs();" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center space-x-1.5 transition">
+            <span>🔄 Refresh</span>
+          </button>
+          <button onclick="closeOpencodeModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+
+        <!-- Live CLI / Allowance / Share Doctor Banner -->
+        <div id="opencode-status-banner" class="p-4 rounded-xl border border-slate-800 bg-slate-950/70 space-y-2">
+          <div class="flex items-center justify-between text-slate-300">
+            <span class="font-semibold">Loading OpenCode CLI &amp; Go allowance diagnostics (GET /api/opencode/status)...</span>
+          </div>
+        </div>
+
+        <!-- Dispatch Form -->
+        <div class="bg-slate-950/60 border border-slate-800/90 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+            <div class="flex items-center space-x-2">
+              <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+              <h4 class="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Dispatch Bounded Prompt to OpenCode Go CLI</h4>
+            </div>
+            <span class="text-[11px] font-mono text-amber-400">POST /api/opencode/dispatch</span>
+          </div>
+
+          <div>
+            <label for="opencode-prompt" class="block text-slate-300 font-semibold mb-1">Prompt</label>
+            <textarea id="opencode-prompt" rows="4" placeholder="Paste bounded task prompt (e.g., implement function + tests in one file, review diff, analyze root cause)..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono text-xs focus:outline-none focus:border-amber-500"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="opencode-model" class="block text-slate-300 font-semibold mb-1">OpenCode Go Model</label>
+              <select id="opencode-model" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+                <option value="opencode-go/glm-5.4">opencode-go/glm-5.4 (flagship frontier, $200/mo Go)</option>
+                <option value="opencode-go/glm-5.3">opencode-go/glm-5.3 (frontier peer, $200/mo Go)</option>
+                <option value="opencode-go/kimi-k3.1-pro">opencode-go/kimi-k3.1-pro (critical/max, $60/mo Go)</option>
+                <option value="opencode-go/qwen4-max">opencode-go/qwen4-max (low-cache frontier, $100/mo Go)</option>
+                <option value="opencode-go/qwen3.8-max">opencode-go/qwen3.8-max (frontier max peer, $60/mo Go)</option>
+                <option value="opencode-go/grok-4.7">opencode-go/grok-4.7 (500k frontier peer, $60/mo Go)</option>
+                <option value="opencode-go/deepseek-v4-pro">opencode-go/deepseek-v4-pro (hard debug/perf, $15/mo Go)</option>
+                <option value="opencode-go/minimax-m4">opencode-go/minimax-m4 (non-peak reasoning, $60/mo Go)</option>
+                <option value="opencode-go/mimo-v2.6-pro">opencode-go/mimo-v2.6-pro (unvarianted reasoning, $60/mo Go)</option>
+                <option value="opencode-go/deepseek-v4.1-flash" selected>opencode-go/deepseek-v4.1-flash (SWE workhorse, $100/mo Go)</option>
+                <option value="opencode-go/deepseek-v4.1-flash-fast">opencode-go/deepseek-v4.1-flash-fast (accelerated SWE, $80/mo Go)</option>
+                <option value="opencode-go/gpt-5.6-luna">opencode-go/gpt-5.6-luna (non-peak SWE peer, $100/mo Go)</option>
+                <option value="opencode-go/minimax-m3.1-flash">opencode-go/minimax-m3.1-flash (524k out SWE, $100/mo Go)</option>
+                <option value="opencode-go/qwen3.8-flash">opencode-go/qwen3.8-flash (multimodal SWE, $100/mo Go)</option>
+                <option value="opencode-go/gpt-6-luna">opencode-go/gpt-6-luna (ultra-efficient micro, $100/mo Go)</option>
+                <option value="opencode-go/claude-haiku-5-5">opencode-go/claude-haiku-5-5 (fast micro peer, $100/mo Go)</option>
+                <option value="opencode-go/glm-5.3-flash">opencode-go/glm-5.3-flash (efficient docs/micro, $60/mo Go)</option>
+                <option value="opencode-go/hy4-flash">opencode-go/hy4-flash (bulk high-volume, $100/mo Go)</option>
+              </select>
+            </div>
+            <div>
+              <label for="opencode-reasoning-effort" class="block text-slate-300 font-semibold mb-1">Reasoning Effort (variant)</label>
+              <select id="opencode-reasoning-effort" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+                <option value="">auto (model default)</option>
+                <option value="none">none (no thinking; hy4-flash)</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+                <option value="max">max</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="opencode-task-id" class="block text-slate-300 font-semibold mb-1">Linked Task ID (Optional)</label>
+              <input type="text" id="opencode-task-id" placeholder="e.g. TASK-24" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+            </div>
+            <div>
+              <label for="opencode-timeout" class="block text-slate-300 font-semibold mb-1">Timeout (sec)</label>
+              <input type="number" id="opencode-timeout" value="600" min="1" max="3600" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+            </div>
+            <div>
+              <label for="opencode-output-path" class="block text-slate-300 font-semibold mb-1">Artifact Path (Optional)</label>
+              <input type="text" id="opencode-output-path" placeholder="docs/reports/opencode_worker/..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+            </div>
+          </div>
+
+          <div>
+            <label for="opencode-dispatch-workspace" class="block text-slate-300 font-semibold mb-1">Workspace Directory (Optional)</label>
+            <input type="text" id="opencode-dispatch-workspace" placeholder="Auto: Active Server Workspace (or enter /path/to/repo)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center space-x-2 cursor-pointer select-none">
+                <input type="checkbox" id="opencode-redact" checked class="rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 w-4 h-4">
+                <span class="text-slate-300 font-medium">Redact Secrets (Pre-Flight)</span>
+              </label>
+              <label class="flex items-center space-x-2 cursor-pointer select-none">
+                <input type="checkbox" id="opencode-strict-secrets" class="rounded bg-slate-800 border-slate-700 text-rose-500 focus:ring-0 w-4 h-4">
+                <span class="text-slate-300 font-medium">Strict Secret Block</span>
+              </label>
+              <label class="flex items-center space-x-2 cursor-pointer select-none">
+                <input type="checkbox" id="opencode-async" checked class="rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 w-4 h-4">
+                <span class="text-slate-300 font-medium">Async Parallel Pool (max 4)</span>
+              </label>
+            </div>
+
+            <button id="opencode-dispatch-btn" onclick="dispatchOpencodeJob()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold shadow-lg shadow-amber-600/20 transition flex items-center space-x-2">
+              <span>🚀 Dispatch to OpenCode CLI</span>
+            </button>
+          </div>
+
+          <div id="opencode-dispatch-feedback" class="hidden p-3 rounded-lg border text-xs font-mono"></div>
+        </div>
+
+        <!-- Live OpenCode Jobs Queue & History Table -->
+        <div class="bg-slate-950/60 border border-slate-800/90 rounded-xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-800/80 bg-slate-900/70 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center space-x-2">
+              <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+              <h4 class="font-bold text-slate-200 uppercase tracking-wider text-[11px]">OpenCode Jobs Queue &amp; Artifact History</h4>
+              <span id="opencode-jobs-count-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-mono">0 jobs</span>
+            </div>
+            <div class="flex items-center space-x-3 text-[10px] font-mono text-slate-400">
+              <span id="opencode-jobs-summary">Slots: 0/4 | Queue: 0 | Running: 0 | Cost: $0.00</span>
+              <span>GET /api/opencode/jobs</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-72">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/90 text-slate-400 uppercase tracking-wider text-[10px] font-semibold border-b border-slate-800/80 sticky top-0">
+                <tr>
+                  <th scope="col" class="py-2.5 px-3">Job / Task</th>
+                  <th scope="col" class="py-2.5 px-3">Model / Effort</th>
+                  <th scope="col" class="py-2.5 px-3">Status</th>
+                  <th scope="col" class="py-2.5 px-3">Artifact Pointer &amp; Summary Excerpt</th>
+                  <th scope="col" class="py-2.5 px-3 font-mono">Cost / Tokens</th>
+                  <th scope="col" class="py-2.5 px-3 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="opencode-jobs-tbody" class="divide-y divide-slate-800/50 text-slate-300">
+                <tr>
+                  <td colspan="6" class="py-6 text-center text-slate-500">No OpenCode CLI jobs recorded yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-3 border-t border-slate-800 bg-slate-950/75 flex items-center justify-between text-xs text-slate-400">
+        <span>Parallel Worker Pool (max 4 concurrent) · Quota Auto-Rotation · 1-Shot Failover</span>
+        <button onclick="closeOpencodeModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script>
+    function getOrchestratorAuthToken() {
+      try {
+        if (window.location && window.location.hash && window.location.hash.includes('token=')) {
+          const hashParams = new URLSearchParams(window.location.hash.slice(1));
+          const hashToken = (hashParams.get('token') || '').trim();
+          if (hashToken) {
+            sessionStorage.setItem('orchestrator_api_token', hashToken);
+            if (window.history && window.history.replaceState) {
+              hashParams.delete('token');
+              const rest = hashParams.toString();
+              window.history.replaceState(null, '', window.location.pathname + window.location.search + (rest ? '#' + rest : ''));
+            }
+          }
+        }
+        return (
+          sessionStorage.getItem('orchestrator_api_token') ||
+          localStorage.getItem('orchestrator_api_token') ||
+          ''
+        ).trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function apiFetch(url, options = {}) {
+      const opts = { ...options };
+      const headers = new Headers(opts.headers || {});
+      const token = getOrchestratorAuthToken();
+      if (token) {
+        if (!headers.has('Authorization')) {
+          headers.set('Authorization', `Bearer ${token}`);
+        }
+        if (!headers.has('X-Orchestrator-Token')) {
+          headers.set('X-Orchestrator-Token', token);
+        }
+      }
+      if ((opts.method || 'GET').toUpperCase() === 'POST' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      opts.headers = headers;
+      return fetch(url, opts);
+    }
+
     const PIPELINE_STAGES = [
       { id: 'spec', name: '1. Spec', role: 'Product / Spec' },
       { id: 'plan', name: '2. Plan', role: 'Architect / DAG' },
@@ -1286,23 +1606,228 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         efforts: ['low', 'medium', 'high', 'xhigh'],
         desc: 'Speed-optimized, high-throughput model (198 tok/s, 2.5x speed) for parallel builders, automated test suites, and pointer scouting.'
       },
-      'gemini-3.8-flash': {
-        name: 'Gemini 3.8 Flash',
-        tier: 'cost_efficient',
-        tag: 'High Throughput Builder',
-        rates: { in: 0.075, out: 0.30, cache: 0.01875 },
+      // ---- Logical Tier 1: Frontier Architecture, Spec, Planning & Review ----
+      'opencode-go/glm-5.4': {
+        name: 'GLM-5.4 (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: 'Flagship Frontier Coding',
+        rates: { in: 1.40, out: 4.40, cache: 0.26 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'high',
+        allowance: 200,
+        go_monthly_usage: { go: 200, 'go-plus': 400, 'go-teams': 205 },
+        desc: 'OpenCode Go flagship GLM-5.4 frontier model for architecture, specs, planning, and code review ($200/mo Go allowance).'
+      },
+      'opencode-go/glm-5.3': {
+        name: 'GLM-5.3 (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: 'Flagship Frontier Peer',
+        rates: { in: 1.40, out: 4.40, cache: 0.26 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'high',
+        allowance: 200,
+        go_monthly_usage: { go: 200, 'go-plus': 400, 'go-teams': 205 },
+        desc: 'OpenCode Go frontier peer for complex architecture, planning, review and deep reasoning ($200/mo Go allowance).'
+      },
+      'opencode-go/kimi-k3.1-pro': {
+        name: 'Kimi K3.1 Pro (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: 'Critical / Max Thinking',
+        rates: { in: 2.00, out: 10.00, cache: 0.20 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'max',
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 120, 'go-teams': 65 },
+        desc: '1M-context/output frontier peer for critical non-security reasoning and cross-repository synthesis ($60/mo Go allowance).'
+      },
+      'opencode-go/qwen4-max': {
+        name: 'Qwen4 Max (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: 'Low-Cache Frontier Peer',
+        rates: { in: 1.50, out: 4.50, cache: 0.075 },
+        color: 'amber',
+        efforts: ['low', 'high', 'xhigh'],
+        defaultEffort: 'high',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'OpenCode Go low-cache-rate frontier architecture and synthesis peer ($100/mo Go allowance, 262k output).'
+      },
+      'opencode-go/qwen3.8-max': {
+        name: 'Qwen3.8 Max (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: 'Frontier Max Peer',
+        rates: { in: 2.00, out: 6.00, cache: 0.25 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'xhigh'],
+        defaultEffort: 'medium',
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 120, 'go-teams': 65 },
+        desc: 'OpenCode Go frontier max-class peer with xhigh reasoning support ($60/mo Go allowance, 1M context).'
+      },
+      'opencode-go/grok-4.7': {
+        name: 'Grok 4.7 (OpenCode Go)',
+        tier: 'opencode_frontier',
+        tag: '500k Frontier Peer',
+        rates: { in: 2.00, out: 6.00, cache: 0.50 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'high', 'xhigh'],
+        defaultEffort: 'high',
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 120, 'go-teams': 65 },
+        desc: 'OpenCode Go 500k-context frontier reasoning peer ($60/mo Go allowance, $2.00/$6.00/$0.50 base rates).'
+      },
+      // ---- Logical Tier 2: Deep Reasoning, Root-Cause Debugging & Performance ----
+      'opencode-go/deepseek-v4-pro': {
+        name: 'DeepSeek V4 Pro (OpenCode Go)',
+        tier: 'opencode_reasoning',
+        tag: 'Hard Debug & Perf',
+        rates: { in: 0.66, out: 1.98, cache: 0.022 },
+        color: 'amber',
+        efforts: ['high', 'max'],
+        defaultEffort: 'high',
+        allowance: 15,
+        go_monthly_usage: { go: 15, 'go-plus': 60, 'go-teams': 20 },
+        peakDs: true,
+        desc: 'High-effort reasoning model for hard debugging and root-cause analysis; peak UTC 01-04 & 06-10 Mon-Fri x2 ($15/mo Go allowance).'
+      },
+      'opencode-go/minimax-m4': {
+        name: 'MiniMax M4 (OpenCode Go)',
+        tier: 'opencode_reasoning',
+        tag: 'Non-Peak Reasoning',
+        rates: { in: 0.80, out: 3.10, cache: 0.05 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'high',
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 120, 'go-teams': 65 },
+        desc: 'Non-peak deep reasoning peer preferred for debugging & performance audits during DeepSeek 2x peak windows ($60/mo Go allowance).'
+      },
+      'opencode-go/mimo-v2.6-pro': {
+        name: 'MiMo-V2.6-Pro (OpenCode Go)',
+        tier: 'opencode_reasoning',
+        tag: 'Unvarianted Reasoning',
+        rates: { in: 0.435, out: 0.87, cache: 0.003625 },
         color: 'amber',
         efforts: [],
-        desc: 'Ultra-fast, high-throughput model for parallel code implementation and test suites.'
+        defaultEffort: null,
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 120, 'go-teams': 65 },
+        desc: 'Unvarianted reasoning peer (1M context; omits CLI #variant; $60/mo Go allowance).'
       },
-      'gemini-3.8-flash-lite': {
-        name: 'Gemini 3.8 Flash-Lite',
-        tier: 'ultra_fast',
-        tag: 'Micro-tier Telemetry',
-        rates: { in: 0.0375, out: 0.15, cache: 0.01 },
-        color: 'slate',
-        efforts: [],
-        desc: 'Low-latency micro-tier for telemetry heartbeats, quick formatting, and linting.'
+      // ---- Logical Tier 3: High-Velocity SWE Builders & Multi-File Implementation ----
+      'opencode-go/deepseek-v4.1-flash': {
+        name: 'DeepSeek V4.1 Flash (OpenCode Go)',
+        tier: 'opencode_swe',
+        tag: 'SWE Workhorse',
+        rates: { in: 0.15, out: 0.60, cache: 0.003 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'high',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        peakDs: true,
+        desc: 'SWE workhorse for multi-file implementation, testing and coding; peak UTC 01-04 & 06-10 Mon-Fri x2 ($100/mo Go allowance).'
+      },
+      'opencode-go/deepseek-v4.1-flash-fast': {
+        name: 'DeepSeek V4.1 Flash Fast (OpenCode Go)',
+        tier: 'opencode_swe',
+        tag: 'Accelerated SWE',
+        rates: { in: 0.30, out: 1.20, cache: 0.006 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'high',
+        allowance: 80,
+        go_monthly_usage: { go: 80, 'go-plus': 160, 'go-teams': 85 },
+        peakDs: true,
+        desc: 'Accelerated SWE builder; peak UTC 01-04 & 06-10 Mon-Fri x2 ($80/mo Go allowance).'
+      },
+      'opencode-go/gpt-5.6-luna': {
+        name: 'GPT-5.6 Luna (OpenCode Go)',
+        tier: 'opencode_swe',
+        tag: 'Non-Peak SWE Peer',
+        rates: { in: 0.20, out: 1.20, cache: 0.02 },
+        color: 'amber',
+        efforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'high',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'Non-peak SWE builder peer (1.05M context) preferred during DeepSeek 2x peak windows ($100/mo Go allowance).'
+      },
+      'opencode-go/minimax-m3.1-flash': {
+        name: 'MiniMax M3.1 Flash (OpenCode Go)',
+        tier: 'opencode_swe',
+        tag: '524k Output SWE',
+        rates: { in: 0.15, out: 0.60, cache: 0.015 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'high',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: '524k-output SWE builder peer for multi-file implementation and tests ($100/mo Go allowance).'
+      },
+      'opencode-go/qwen3.8-flash': {
+        name: 'Qwen3.8 Flash (OpenCode Go)',
+        tier: 'opencode_swe',
+        tag: 'Multimodal SWE Peer',
+        rates: { in: 0.15, out: 0.47, cache: 0.016 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'xhigh'],
+        defaultEffort: 'medium',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'Efficient multimodal SWE coding peer ($100/mo Go allowance, 1M context).'
+      },
+      // ---- Logical Tier 4: Efficient Micro-Tasks, Docs, Tests & Bulk Fan-Out ----
+      'opencode-go/gpt-6-luna': {
+        name: 'GPT-6 Luna (OpenCode Go)',
+        tier: 'opencode_efficient',
+        tag: 'Ultra-Efficient Micro',
+        rates: { in: 0.10, out: 0.50, cache: 0.01 },
+        color: 'amber',
+        efforts: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'low',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'Ultra-efficient tier for micro-tasks, docs, tests, and scouting ($100/mo Go allowance, 1.05M context).'
+      },
+      'opencode-go/claude-haiku-5-5': {
+        name: 'Claude Haiku 5.5 (OpenCode Go)',
+        tier: 'opencode_efficient',
+        tag: 'Fast Micro Peer',
+        rates: { in: 0.10, out: 0.50, cache: 0.01 },
+        color: 'amber',
+        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultEffort: 'low',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'Fast Claude Haiku 5.5 peer for lightweight agents, tests, docs, and micro-tasks ($100/mo Go allowance).'
+      },
+      'opencode-go/glm-5.3-flash': {
+        name: 'GLM-5.3 Flash (OpenCode Go)',
+        tier: 'opencode_efficient',
+        tag: 'Efficient Docs & Micro',
+        rates: { in: 0.15, out: 0.50, cache: 0.03 },
+        color: 'amber',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'low',
+        allowance: 60,
+        go_monthly_usage: { go: 60, 'go-plus': 180, 'go-teams': 65 },
+        desc: 'Efficient tier for documentation, code simplification and observability ($60/mo Go allowance).'
+      },
+      'opencode-go/hy4-flash': {
+        name: 'Hy4-Flash (OpenCode Go)',
+        tier: 'opencode_bulk',
+        tag: 'Bulk High-Volume',
+        rates: { in: 0.07, out: 0.281, cache: 0.003 },
+        color: 'amber',
+        efforts: ['none', 'high'],
+        defaultEffort: 'high',
+        allowance: 100,
+        go_monthly_usage: { go: 100, 'go-plus': 200, 'go-teams': 105 },
+        desc: 'Bulk high-volume tier at the lowest token rates for bounded tests, scouting and fan-out workers ($100/mo Go allowance).'
       }
     };
 
@@ -1322,8 +1847,220 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       desktopStatus: null,
       desktopJobs: [],
       desktopSummary: { quota_saved_usd: 0, quota_saved_vnd: 0, queue_depth: 0 },
-      routerDesktopTouched: false
+      opencodeStatus: null,
+      opencodeJobs: [],
+      opencodeSummary: { jobs_queued: 0, jobs_running: 0, jobs_completed: 0, cost_usd: 0, tokens_total: 0 },
+      opencodeModelsCatalog: {},
+      opencodeModelsFetched: false,
+      opencodePlan: 'go',
+      opencodeQuotaStatus: {},
+      routerDesktopTouched: false,
+      routerOpencodeTouched: false
     };
+
+    function isOpencodeModelId(modelId) {
+      const m = String(modelId || '').trim().toLowerCase();
+      if (!m) return false;
+      if (m.startsWith('opencode-go/')) return true;
+      if (MODEL_SPECS[m] && String(MODEL_SPECS[m].tier || '').startsWith('opencode_')) return true;
+      if (state.opencodeModelsCatalog && state.opencodeModelsCatalog[m]) return true;
+      if (m.includes('/') && !m.includes('desktop')) return true;
+      return false;
+    }
+
+    function normalizeModelKey(rawModel) {
+      const raw = String(rawModel || '').trim();
+      const m = raw.toLowerCase();
+      if (!m) return 'gemini-4-neon';
+      if (MODEL_SPECS[m]) return m;
+      if (state.opencodeModelsCatalog && state.opencodeModelsCatalog[m]) return m;
+      const catalogMatch = Object.keys(state.opencodeModelsCatalog || {}).find(k => k.toLowerCase() === m);
+      if (catalogMatch) return catalogMatch;
+      if (m.includes('desktop')) return 'gemini-desktop-app';
+      if (m.includes('/')) {
+        const shortM = m.split('/')[1] || m;
+        const foundCurated = Object.keys(MODEL_SPECS).find(k => k.startsWith('opencode-go/') && k.split('/')[1] === shortM);
+        if (foundCurated && m.startsWith('opencode-go/')) return foundCurated;
+        return raw;
+      }
+      if (m.includes('carbon') || m === 'gemini-pro-orchestrator' || m === 'orchestrator-carbon') return 'gemini-4-carbon';
+      if (m.includes('hydrogen')) return 'gemini-4-hydrogen';
+      if (m.includes('neon') || m.includes('neco') || m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') return 'gemini-4-neon';
+      const ocShortMatch = Object.keys(MODEL_SPECS).find(k => {
+        if (!k.startsWith('opencode-go/')) return false;
+        const shortPart = k.split('/')[1];
+        return m === shortPart || m === `opencode-${shortPart}` || m.replace(/\\./g, '') === shortPart.replace(/\\./g, '');
+      });
+      if (ocShortMatch) return ocShortMatch;
+      return 'gemini-4-neon';
+    }
+
+    function getEffectiveModelSpec(key, stat) {
+      if (MODEL_SPECS[key]) return MODEL_SPECS[key];
+      const cat = state.opencodeModelsCatalog?.[key] || state.opencodeModelsCatalog?.[String(key || '').toLowerCase()];
+      if (cat) {
+        const rates = cat.rates || { in: 0, out: 0, cache: 0 };
+        return {
+          name: cat.display_name || cat.name || key,
+          tier: cat.tier || 'opencode_discovered',
+          tag: cat.discovered ? 'Discovered CLI Model' : 'OpenCode CLI Model',
+          rates: {
+            in: Number(rates.in ?? 0),
+            out: Number(rates.out ?? 0),
+            cache: Number(rates.cache ?? 0)
+          },
+          color: 'amber',
+          efforts: Array.isArray(cat.supported_reasoning_efforts) ? cat.supported_reasoning_efforts : [],
+          defaultEffort: cat.default_reasoning_effort ?? null,
+          allowance: cat.go_allowance_usd ?? null,
+          go_monthly_usage: cat.go_monthly_usage || null,
+          discovered: Boolean(cat.discovered !== false),
+          desc: cat.description || 'Dynamically discovered OpenCode CLI model.'
+        };
+      }
+      return {
+        name: key,
+        tier: isOpencodeModelId(key) ? 'opencode_discovered' : 'external',
+        tag: 'Discovered Model',
+        rates: { in: 0, out: 0, cache: 0 },
+        color: 'amber',
+        efforts: [],
+        defaultEffort: null,
+        allowance: null,
+        discovered: true,
+        desc: 'Dynamically discovered OpenCode CLI model.'
+      };
+    }
+
+    function mergeCatalogEntries(payload) {
+      const merged = {};
+      Object.keys(MODEL_SPECS).forEach(k => {
+        if (k.startsWith('opencode-go/')) {
+          const spec = MODEL_SPECS[k];
+          merged[k] = {
+            canonical_name: k,
+            display_name: spec.name,
+            tier: spec.tier,
+            rates: spec.rates,
+            supported_reasoning_efforts: spec.efforts || [],
+            default_reasoning_effort: spec.defaultEffort ?? null,
+            go_allowance_usd: spec.allowance ?? null,
+            go_monthly_usage: spec.go_monthly_usage || null,
+            description: spec.desc,
+            discovered: false
+          };
+        }
+      });
+      const ocCurated = payload?.opencode_models || {};
+      Object.entries(ocCurated).forEach(([k, v]) => {
+        if (v && typeof v === 'object') {
+          merged[k] = { ...v, discovered: Boolean(v.discovered) };
+        }
+      });
+      const ocDiscovered = payload?.discovered_opencode_models || {};
+      if (Array.isArray(ocDiscovered)) {
+        ocDiscovered.forEach(id => {
+          if (id && !merged[id]) {
+            merged[id] = { canonical_name: id, display_name: id, tier: 'opencode_discovered', rates: { in: 0, out: 0, cache: 0 }, supported_reasoning_efforts: [], discovered: true };
+          }
+        });
+      } else if (ocDiscovered && typeof ocDiscovered === 'object') {
+        Object.entries(ocDiscovered).forEach(([k, v]) => {
+          if (!merged[k]) {
+            merged[k] = (v && typeof v === 'object')
+              ? { ...v, discovered: true }
+              : { canonical_name: k, display_name: k, tier: 'opencode_discovered', rates: { in: 0, out: 0, cache: 0 }, supported_reasoning_efforts: [], discovered: true };
+          }
+        });
+      }
+      state.opencodeModelsCatalog = { ...state.opencodeModelsCatalog, ...merged };
+    }
+
+    function hydrateOpencodeDropdowns(modelsPayload) {
+      if (modelsPayload) {
+        mergeCatalogEntries(modelsPayload);
+      } else if (Object.keys(state.opencodeModelsCatalog || {}).length === 0) {
+        mergeCatalogEntries({});
+      }
+      const catalog = state.opencodeModelsCatalog || {};
+      const entries = Object.entries(catalog);
+      const curated = entries.filter(([k, v]) => MODEL_SPECS[k] && !v?.discovered);
+      const discovered = entries.filter(([k, v]) => !MODEL_SPECS[k] || v?.discovered);
+      const plan = state.opencodePlan || 'go';
+
+      const formatShortOptLabel = (id, meta, isDisc) => {
+        const rates = meta?.rates || {};
+        const allowMap = meta?.go_monthly_usage || {};
+        const allow = allowMap[plan] ?? meta?.go_allowance_usd;
+        const rateStr = (rates.in !== undefined && rates.out !== undefined)
+          ? `$${Number(rates.in)}/$${Number(rates.out)}`
+          : '';
+        const allowStr = allow ? `$${allow}/mo ${plan}` : (Number(rates.in || 0) === 0 && Number(rates.out || 0) === 0 ? 'free/local' : '');
+        const parts = [meta?.tier ? meta.tier.replace('opencode_', '') : '', allowStr || rateStr].filter(Boolean);
+        const tag = isDisc ? ' [discovered]' : '';
+        return parts.length > 0 ? `${id} (${parts.join(', ')})${tag}` : `${id}${tag}`;
+      };
+
+      const routerSel = document.getElementById('router-opencode-model');
+      if (routerSel) {
+        const prev = routerSel.value;
+        let html = '<option value="">auto (select by profile)</option>';
+        curated.forEach(([id, meta]) => {
+          html += `<option value="${escapeHtml(id)}">${escapeHtml(id)} (${escapeHtml((meta?.tier || '').replace('opencode_', '') || 'curated')})</option>`;
+        });
+        if (discovered.length > 0) {
+          html += '<optgroup label="Discovered CLI Models">';
+          discovered.forEach(([id]) => {
+            html += `<option value="${escapeHtml(id)}">${escapeHtml(id)} [discovered]</option>`;
+          });
+          html += '</optgroup>';
+        }
+        routerSel.innerHTML = html;
+        if (prev && Array.from(routerSel.options).some(o => o.value === prev)) {
+          routerSel.value = prev;
+        }
+      }
+
+      const dispatchSel = document.getElementById('opencode-model');
+      if (dispatchSel) {
+        const prev = dispatchSel.value || 'opencode-go/deepseek-v4.1-flash';
+        let html = '';
+        curated.forEach(([id, meta]) => {
+          html += `<option value="${escapeHtml(id)}">${escapeHtml(formatShortOptLabel(id, meta, false))}</option>`;
+        });
+        if (discovered.length > 0) {
+          html += '<optgroup label="Discovered CLI Models">';
+          discovered.forEach(([id, meta]) => {
+            html += `<option value="${escapeHtml(id)}">${escapeHtml(formatShortOptLabel(id, meta, true))}</option>`;
+          });
+          html += '</optgroup>';
+        }
+        dispatchSel.innerHTML = html;
+        if (prev && Array.from(dispatchSel.options).some(o => o.value === prev)) {
+          dispatchSel.value = prev;
+        } else if (Array.from(dispatchSel.options).some(o => o.value === 'opencode-go/deepseek-v4.1-flash')) {
+          dispatchSel.value = 'opencode-go/deepseek-v4.1-flash';
+        }
+      }
+    }
+
+    function refreshModelsCatalog() {
+      return apiFetch('/api/models')
+        .then(r => {
+          if (!r.ok) throw new Error('Models API unavailable');
+          return r.json();
+        })
+        .then(data => {
+          state.opencodeModelsFetched = true;
+          if (data?.opencode_allowance_totals?.plan) {
+            state.opencodePlan = data.opencode_allowance_totals.plan;
+          }
+          hydrateOpencodeDropdowns(data);
+        })
+        .catch(() => {
+          hydrateOpencodeDropdowns(null);
+        });
+    }
 
     function switchTab(tab) {
       currentTab = tab;
@@ -1422,21 +2159,24 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     function formatTokens(num) {
-      if (!num || num === 0) return '0';
-      if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
-      if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
-      return num.toLocaleString();
+      const n = Number(num);
+      if (!Number.isFinite(n) || n === 0) return '0';
+      if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
+      if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+      return n.toLocaleString();
     }
 
     function formatMoneyUSD(num) {
-      if (!num || num === 0) return '$0.00';
-      if (num < 0.01) return '$' + num.toFixed(4);
-      return '$' + num.toFixed(2);
+      const n = Number(num);
+      if (!Number.isFinite(n) || n === 0) return '$0.00';
+      if (n < 0.01) return '$' + n.toFixed(4);
+      return '$' + n.toFixed(2);
     }
 
     function formatMoneyVND(num) {
-      if (!num || num === 0) return '0 ₫';
-      return Math.round(num).toLocaleString('vi-VN') + ' ₫';
+      const n = Number(num);
+      if (!Number.isFinite(n) || n === 0) return '0 ₫';
+      return Math.round(n).toLocaleString('vi-VN') + ' ₫';
     }
 
     function renderMetrics(metrics) {
@@ -1576,7 +2316,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const m = (model || '').toLowerCase();
       let badge = '';
 
-      if (m.includes('carbon') || m === 'gemini-pro-orchestrator' || m === 'orchestrator-carbon') {
+      if (isOpencodeModelId(m)) {
+        const isGo = m.startsWith('opencode-go/');
+        const shortName = isGo ? String(model || '').replace(/^opencode-go\\//i, '') : String(model || '');
+        const channelLabel = isGo ? 'OpenCode Go' : 'OpenCode CLI';
+        badge = `
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-amber-950/50 text-amber-300 border-amber-500/40 flex items-center gap-1.5 inline-flex shadow-sm shadow-amber-500/10">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span class="text-[9px] text-amber-400">⚙️</span>
+            <span class="font-bold">${escapeHtml(shortName || 'OpenCode Go')}</span>
+            <span class="text-[9px] px-1 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">${channelLabel}</span>
+          </span>
+        `;
+      } else if (m.includes('carbon') || m === 'gemini-pro-orchestrator' || m === 'orchestrator-carbon') {
         badge = `
           <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-emerald-950/60 text-emerald-300 border-emerald-500/40 flex items-center gap-1.5 inline-flex shadow-sm shadow-emerald-500/10">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -1606,18 +2358,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="font-bold">Gemini 4 Hydrogen</span>
           </span>
         `;
-      } else if (m.includes('flash-lite') || m.includes('flash_lite') || m.includes('lite')) {
+      } else if (m.includes('opencode')) {
+        const shortName = String(model || '').replace(/^opencode-go\\//i, '');
         badge = `
-          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-slate-900 text-slate-300 border-slate-700 flex items-center gap-1 inline-flex">
-            <span class="text-[9px] text-teal-400">⚡</span>
-            <span>Flash-Lite</span>
-          </span>
-        `;
-      } else if (m.includes('flash') || m.includes('3.8')) {
-        badge = `
-          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-amber-950/40 text-amber-300 border-amber-500/40 flex items-center gap-1 inline-flex">
-            <span class="text-[9px] text-amber-400">⚡</span>
-            <span>Gemini 3.8 Flash</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-amber-950/50 text-amber-300 border-amber-500/40 flex items-center gap-1.5 inline-flex shadow-sm shadow-amber-500/10">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span class="text-[9px] text-amber-400">⚙️</span>
+            <span class="font-bold">${escapeHtml(shortName || 'OpenCode Go')}</span>
+            <span class="text-[9px] px-1 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">OpenCode Go</span>
           </span>
         `;
       } else if (m.includes('desktop')) {
@@ -1637,7 +2385,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (reasoning_effort) {
         const eff = reasoning_effort.toLowerCase();
         let effBadge = '';
-        if (eff === 'xhigh') {
+        if (eff === 'max') {
+          effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/25 text-amber-200 border border-amber-400/60 animate-pulse shadow-sm shadow-amber-500/20" title="Maximum Reasoning Effort">Max [Thinking]</span>`;
+        } else if (eff === 'xhigh') {
           effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 animate-pulse shadow-sm shadow-cyan-500/20" title="Maximum Reasoning Effort [XHigh Thinking]" style="border-color: rgba(6, 182, 212, 0.6);">XHigh [Thinking]</span>`;
         } else if (eff === 'high') {
           effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 animate-pulse" title="High Reasoning Effort [Thinking]">High [Thinking]</span>`;
@@ -1645,6 +2395,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30" title="Medium Reasoning Effort [Thinking]">Med [Thinking]</span>`;
         } else if (eff === 'low') {
           effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-300 border border-slate-700" title="Low Reasoning Effort [Thinking]">Low [Thinking]</span>`;
+        } else if (eff === 'minimal') {
+          effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-400 border border-slate-700" title="Minimal Reasoning Effort">Minimal</span>`;
+        } else if (eff === 'none') {
+          effBadge = `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-400 border border-slate-700" title="No Thinking / Standard">None</span>`;
         }
         return `<div class="inline-flex items-center flex-wrap gap-1">${badge}${effBadge}</div>`;
       }
@@ -1653,7 +2407,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     function getComplexityBadge(comp) {
-      const c = (comp || 'medium').toLowerCase();
+      const c = String(comp || 'medium').toLowerCase();
       const badges = {
         'critical': 'bg-rose-500/20 text-rose-300 border-rose-500/40 font-bold',
         'high': 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold',
@@ -1661,22 +2415,23 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         'low': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
       };
       const style = badges[c] || badges['medium'];
-      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase border ${style}">${c}</span>`;
+      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase border ${style}">${escapeHtml(c)}</span>`;
     }
 
     function formatTime(isoStr) {
       if (!isoStr) return '-';
       try {
         const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr);
         return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       } catch (e) {
-        return isoStr;
+        return String(isoStr);
       }
     }
 
     function killTask(taskId) {
       if (!confirm(`Are you sure you want to stop/kill agent running task ${taskId}?`)) return;
-      fetch('/api/tasks/kill', {
+      apiFetch('/api/tasks/kill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task_id: taskId, reason: 'Manual kill from Dashboard UI' })
@@ -1735,7 +2490,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
 
       tbody.innerHTML = activeTasks.map(t => {
-        const pct = t.progress || 0;
+        const pct = Math.max(0, Math.min(100, Number(t.progress) || 0));
         const barColor = t.status === 'completed' ? 'bg-emerald-500' : (t.status === 'blocked' || t.status === 'cancelled' ? 'bg-rose-500' : 'bg-indigo-500');
 
         // Parallel Group badge
@@ -1751,14 +2506,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             const isDone = parentTask && parentTask.status === 'completed';
             const color = isDone ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
             const icon = isDone ? '✓' : '⏳';
-            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${color} mr-1 inline-block" title="${escapeHtml(dep)}: ${parentTask ? parentTask.status : 'not found'}">${icon} ${escapeHtml(dep)}</span>`;
+            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${color} mr-1 inline-block" title="${escapeHtml(dep)}: ${escapeHtml(parentTask ? parentTask.status : 'not found')}">${icon} ${escapeHtml(dep)}</span>`;
           }).join('');
         }
 
         // Token consumption breakdown
         const tok = t.tokens || { input: 0, output: 0, cache: 0, total: 0 };
         const tokenBadge = `
-          <div class="font-mono text-[10px] flex items-center space-x-1 whitespace-nowrap bg-slate-950/60 px-2 py-1 rounded border border-slate-800/80" title="Prompt In: ${tok.input.toLocaleString()} | Output: ${tok.output.toLocaleString()} | Cache Read: ${tok.cache.toLocaleString()} | Total: ${tok.total.toLocaleString()}">
+          <div class="font-mono text-[10px] flex items-center space-x-1 whitespace-nowrap bg-slate-950/60 px-2 py-1 rounded border border-slate-800/80" title="Prompt In: ${Number(tok.input || 0).toLocaleString()} | Output: ${Number(tok.output || 0).toLocaleString()} | Cache Read: ${Number(tok.cache || 0).toLocaleString()} | Total: ${Number(tok.total || 0).toLocaleString()}">
             <span class="text-cyan-400">📥 ${formatTokens(tok.input)}</span>
             <span class="text-slate-600">/</span>
             <span class="text-purple-400">📤 ${formatTokens(tok.output)}</span>
@@ -1780,7 +2535,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         let killBtn = '';
         if (t.status === 'running') {
           killBtn = `
-            <button onclick="killTask('${t.task_id}')" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Dừng khẩn cấp Agent">
+            <button type="button" data-kill-task-id="${escapeHtml(t.task_id)}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Dừng khẩn cấp Agent">
               <svg class="w-3 h-3 text-rose-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" /></svg>
               <span>Kill</span>
             </button>
@@ -1788,7 +2543,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         }
         const actionBtn = `
           <div class="flex items-center justify-center space-x-1.5">
-            <button onclick="openAgentLiveModal('${t.task_id}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-semibold flex items-center gap-1 shadow-sm" title="Xem trực tiếp logs, suy nghĩ và công cụ của Agent">
+            <button type="button" data-open-task-modal-id="${escapeHtml(t.task_id)}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-semibold flex items-center gap-1 shadow-sm" title="Xem trực tiếp logs, suy nghĩ và công cụ của Agent">
               <span>👁️ Live Logs</span>
             </button>
             ${killBtn}
@@ -1816,7 +2571,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               </div>
             </td>
             <td class="py-3 px-4 text-center">${actionBtn}</td>
-            <td class="py-3 px-4 text-right text-slate-500 font-mono">${formatTime(t.updated_at)}</td>
+            <td class="py-3 px-4 text-right text-slate-500 font-mono">${escapeHtml(formatTime(t.updated_at))}</td>
           </tr>
         `;
       }).join('');
@@ -1942,10 +2697,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
           const tok = t.tokens || { input: 0, output: 0, cache: 0, total: 0 };
           const cost = t.cost || { usd: 0.0, vnd: 0 };
-          const pct = t.progress || 0;
+          const pct = Math.max(0, Math.min(100, Number(t.progress) || 0));
 
           nodesHtml += `
-            <div onclick="openAgentLiveModal('${t.task_id}')"
+            <div data-open-task-modal-id="${escapeHtml(t.task_id)}"
                  class="absolute rounded-xl border p-3 flex flex-col justify-between cursor-pointer transition-all duration-200 transform hover:-translate-y-0.5 shadow-md ${borderClass}"
                  style="left: ${x}px; top: ${y}px; width: ${nodeWidth}px; height: ${nodeHeight}px;"
                  title="Click to inspect live transcript for ${escapeHtml(t.task_id)}">
@@ -2057,7 +2812,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     // Model Analytics Computation & Rendering
     // ---------------------------------------------------------------------------
     function refreshModelAnalytics() {
-      fetch('/api/analytics/models')
+      apiFetch('/api/analytics/models')
         .then(r => {
           if (!r.ok) throw new Error('API not available, fallback to client computation');
           return r.json();
@@ -2075,38 +2830,84 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     function fallbackModelAnalytics() {
-      // Client-side computation fallback from state.tasks
+      // Client-side computation fallback from state.tasks + state.opencodeJobs (deduplicated)
       const stats = {};
+      const emptyStat = () => ({
+        task_count: 0, job_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0,
+        cost_usd: 0.0, cost_vnd: 0, saved_usd: 0.0, saved_vnd: 0, cache_hit_rate: 0.0
+      });
       Object.keys(MODEL_SPECS).forEach(k => {
-        stats[k] = {
-          task_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0,
-          cost_usd: 0.0, cost_vnd: 0, saved_usd: 0.0, saved_vnd: 0, cache_hit_rate: 0.0
-        };
+        stats[k] = emptyStat();
       });
 
-      Object.values(state.tasks).forEach(t => {
-        const rawM = (t.model || '').toLowerCase();
-        let canon = 'gemini-4-neon';
-        if (rawM.includes('desktop')) canon = 'gemini-desktop-app';
-        else if (rawM.includes('carbon') || rawM === 'gemini-pro-orchestrator' || rawM === 'orchestrator-carbon') canon = 'gemini-4-carbon';
-        else if (rawM.includes('neon') || rawM.includes('neco') || rawM.includes('argon') || rawM.includes('pro')) canon = 'gemini-4-neon';
-        else if (rawM.includes('hydrogen')) canon = 'gemini-4-hydrogen';
-        else if (rawM.includes('flash-lite') || rawM.includes('lite')) canon = 'gemini-3.8-flash-lite';
-        else if (rawM.includes('flash') || rawM.includes('3.8')) canon = 'gemini-3.8-flash';
-
-        if (!stats[canon]) stats[canon] = { task_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0, cost_usd: 0, cost_vnd: 0, saved_usd: 0, saved_vnd: 0, cache_hit_rate: 0 };
-        const s = stats[canon];
+      const taskList = Object.values(state.tasks || {});
+      const taskWithTokens = new Set();
+      taskList.forEach(t => {
         const tok = t.tokens || {};
+        const tot = Number(tok.total ?? t.total_tokens ?? 0) || 0;
+        const inp = Number(tok.input ?? t.input_tokens ?? 0) || 0;
+        if (t.task_id && (tot > 0 || inp > 0)) {
+          taskWithTokens.add(t.task_id);
+        }
+        const canon = normalizeModelKey(t.model);
+        if (!stats[canon]) stats[canon] = emptyStat();
+        const s = stats[canon];
         const cost = t.cost || {};
         s.task_count += 1;
-        s.input_tokens += tok.input || 0;
-        s.output_tokens += tok.output || 0;
-        s.cache_tokens += tok.cache || 0;
-        s.total_tokens += tok.total || 0;
-        s.cost_usd += cost.usd || 0.0;
-        s.cost_vnd += cost.vnd || 0;
-        s.saved_usd += cost.saved_usd || 0.0;
-        s.saved_vnd += cost.saved_vnd || 0;
+        s.input_tokens += inp;
+        s.output_tokens += Number(tok.output ?? t.output_tokens ?? 0) || 0;
+        s.cache_tokens += Number(tok.cache ?? t.cache_tokens ?? 0) || 0;
+        s.total_tokens += tot;
+        s.cost_usd += Number(cost.usd ?? 0.0) || 0.0;
+        s.cost_vnd += Number(cost.vnd ?? 0) || 0;
+        s.saved_usd += Number(cost.saved_usd ?? 0.0) || 0.0;
+        s.saved_vnd += Number(cost.saved_vnd ?? 0) || 0;
+      });
+
+      const ocJobs = state.opencodeJobs || [];
+      let opencodeCompletedCount = 0;
+      let opencodeTotalCostUsd = 0.0;
+      let opencodeTotalCostVnd = 0;
+      let opencodeTokensTotal = 0;
+
+      ocJobs.forEach(job => {
+        const canon = normalizeModelKey(job.model);
+        if (!stats[canon]) stats[canon] = emptyStat();
+        const js = stats[canon];
+        const jStatus = String(job.status || '').toLowerCase();
+        const jTok = (job.tokens && typeof job.tokens === 'object') ? job.tokens : {};
+        const inT = Number(jTok.input ?? job.input_tokens ?? 0) || 0;
+        const outT = Number(jTok.output ?? job.output_tokens ?? 0) || 0;
+        const cacheT = Number(jTok.cache ?? job.cache_tokens ?? 0) || 0;
+        const totT = Number(jTok.total ?? job.total_tokens ?? (inT + outT + cacheT)) || 0;
+        const jCost = (job.cost && typeof job.cost === 'object') ? job.cost : {};
+        const cUsd = Number(jCost.usd ?? job.cost_usd ?? 0.0) || 0.0;
+        const cVnd = Number(jCost.vnd ?? job.cost_vnd ?? 0) || 0;
+        const sUsd = Number(jCost.saved_usd ?? job.saved_usd ?? 0.0) || 0.0;
+        const sVnd = Number(jCost.saved_vnd ?? job.saved_vnd ?? 0) || 0;
+
+        js.job_count += 1;
+        if (jStatus === 'completed') opencodeCompletedCount += 1;
+        opencodeTotalCostUsd += cUsd;
+        opencodeTotalCostVnd += cVnd;
+        opencodeTokensTotal += totT;
+
+        const hasSyncedFlag = job.synced_to_task !== undefined && job.synced_to_task !== null;
+        const isSynced = hasSyncedFlag
+          ? Boolean(Number(job.synced_to_task))
+          : Boolean(job.task_id && taskWithTokens.has(job.task_id));
+
+        if (!isSynced) {
+          js.task_count += 1;
+          js.input_tokens += inT;
+          js.output_tokens += outT;
+          js.cache_tokens += cacheT;
+          js.total_tokens += totT;
+          js.cost_usd += cUsd;
+          js.cost_vnd += cVnd;
+          js.saved_usd += sUsd;
+          js.saved_vnd += sVnd;
+        }
       });
 
       Object.keys(stats).forEach(k => {
@@ -2123,6 +2924,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const desktopJobsCount = completedDesktop.length;
       const desktopSavedUsd = Number(completedDesktop.reduce((acc, j) => acc + (j.estimated_saved_usd || 0), 0).toFixed(4)) || (state.desktopSummary?.quota_saved_usd || 0);
       const desktopSavedVnd = completedDesktop.reduce((acc, j) => acc + (j.estimated_saved_vnd || 0), 0) || (state.desktopSummary?.quota_saved_vnd || 0);
+      const ocStatusObj = state.opencodeStatus || {};
+      const ocReady = ocStatusObj.ready !== undefined
+        ? Boolean(ocStatusObj.ready && ocStatusObj.available !== false)
+        : Boolean(ocStatusObj.available);
 
       renderModelAnalyticsView({
         status: 'ok',
@@ -2132,7 +2937,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           total_spend_vnd: totalSpendVnd,
           desktop_jobs_count: desktopJobsCount,
           desktop_saved_usd: desktopSavedUsd,
-          desktop_saved_vnd: desktopSavedVnd
+          desktop_saved_vnd: desktopSavedVnd,
+          opencode_jobs_count: ocJobs.length,
+          opencode_completed_count: opencodeCompletedCount,
+          opencode_cost_usd: Number(opencodeTotalCostUsd.toFixed(4)),
+          opencode_cost_vnd: opencodeTotalCostVnd,
+          opencode_tokens_total: opencodeTokensTotal,
+          opencode_share: ocStatusObj.opencode_share || {
+            opencode_ready: ocReady,
+            current_share: computeCurrentOpencodeSharePct() / 100,
+            target_share: getRouterOpencodeTargetSharePct() / 100
+          }
         }
       });
     }
@@ -2144,10 +2959,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const tbody = document.getElementById('analytics-tbody');
       if (!container || !tbody) return;
 
+      const displayKeys = [...Object.keys(MODEL_SPECS)];
+      Object.keys(models).forEach(k => {
+        const st = models[k] || {};
+        const active = Number(st.task_count || 0) > 0 || Number(st.job_count || 0) > 0;
+        if (!MODEL_SPECS[k] && k !== 'gemini-desktop-app' && active && (isOpencodeModelId(k) || Boolean(state.opencodeModelsCatalog?.[k]))) {
+          displayKeys.push(k);
+        }
+      });
+
       // 1. Render model comparative cards
-      container.innerHTML = Object.keys(MODEL_SPECS).map(key => {
-        const spec = MODEL_SPECS[key];
-        const stat = models[key] || { task_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0, cost_usd: 0.0, cost_vnd: 0, saved_usd: 0.0, cache_hit_rate: 0.0 };
+      container.innerHTML = displayKeys.map(key => {
+        const spec = getEffectiveModelSpec(key, models[key]);
+        const stat = models[key] || { task_count: 0, job_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0, cost_usd: 0.0, cost_vnd: 0, saved_usd: 0.0, cache_hit_rate: 0.0 };
         
         let cardBorder = 'border-slate-800 bg-slate-900/60';
         let titleColor = 'text-slate-300';
@@ -2164,28 +2988,39 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           cardBorder = 'border-cyan-500/40 bg-gradient-to-br from-cyan-950/40 to-slate-900 shadow-lg shadow-cyan-500/10';
           titleColor = 'text-cyan-300';
           accentGlow = 'glow-hydrogen';
-        } else if (key === 'gemini-3.8-flash') {
+        } else if (isOpencodeModelId(key)) {
           cardBorder = 'border-amber-500/30 bg-gradient-to-br from-amber-950/30 to-slate-900';
           titleColor = 'text-amber-300';
         }
 
+        const discoveredTag = spec.discovered
+          ? `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">discovered</span>`
+          : '';
+        const peakTag = spec.peakDs
+          ? `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30" title="Peak UTC Mon-Fri 01-04 & 06-10 (2x)">2x peak</span>`
+          : '';
+
         return `
           <div class="rounded-2xl border p-4 flex flex-col justify-between ${cardBorder} ${accentGlow} space-y-3">
             <div>
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-slate-400">${spec.tier}</span>
+              <div class="flex items-center justify-between gap-1 flex-wrap">
+                <div class="flex items-center gap-1 flex-wrap">
+                  <span class="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-slate-400">${escapeHtml(spec.tier)}</span>
+                  ${discoveredTag}
+                  ${peakTag}
+                </div>
                 <span class="text-xs font-mono font-bold text-slate-200">${formatMoneyUSD(stat.cost_usd)}</span>
               </div>
               <h4 class="text-sm font-bold ${titleColor} mt-2 flex items-center gap-1.5">
-                <span>${spec.name}</span>
+                <span>${escapeHtml(spec.name)}</span>
               </h4>
-              <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${spec.desc}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${escapeHtml(spec.desc)}</p>
             </div>
 
             <div class="space-y-1.5 text-xs font-mono pt-2 border-t border-slate-800/80">
               <div class="flex justify-between text-slate-400">
                 <span>Tasks Dispatched:</span>
-                <span class="text-slate-200 font-bold">${stat.task_count}</span>
+                <span class="text-slate-200 font-bold">${Number(stat.task_count || 0)}</span>
               </div>
               <div class="flex justify-between text-slate-400">
                 <span>Prompt In:</span>
@@ -2197,7 +3032,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               </div>
               <div class="flex justify-between text-slate-400">
                 <span>Cache Read:</span>
-                <span class="text-emerald-400">${formatTokens(stat.cache_tokens)} (${stat.cache_hit_rate}%)</span>
+                <span class="text-emerald-400">${formatTokens(stat.cache_tokens)} (${Number(stat.cache_hit_rate || 0)}%)</span>
               </div>
               <div class="flex justify-between text-slate-400">
                 <span>Cache Saved:</span>
@@ -2205,8 +3040,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               </div>
             </div>
 
-            <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-500">
-              <span>Rates: $${spec.rates.in} / $${spec.rates.out} / $${spec.rates.cache}</span>
+            <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[10px] font-mono text-slate-500">
+              <span>Rates: $${escapeHtml(spec.rates.in)} / $${escapeHtml(spec.rates.out)} / $${escapeHtml(spec.rates.cache)}</span>
+              ${spec.allowance !== null && spec.allowance !== undefined ? `<span class="text-amber-400">Go $${escapeHtml(spec.allowance)}/mo</span>` : ''}
             </div>
           </div>
         `;
@@ -2230,25 +3066,25 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const cSpend = (models['gemini-4-carbon']?.cost_usd || 0);
       const nSpend = (models['gemini-4-neon']?.cost_usd || 0);
       const hSpend = (models['gemini-4-hydrogen']?.cost_usd || 0);
-      const fSpend = (models['gemini-3.8-flash']?.cost_usd || 0);
-      const lSpend = (models['gemini-3.8-flash-lite']?.cost_usd || 0);
+      let oSpend = 0;
+      Object.keys(models).forEach(k => {
+        if (isOpencodeModelId(k)) oSpend += (models[k]?.cost_usd || 0);
+      });
+      oSpend = Number(oSpend.toFixed(4));
 
       const cPct = totalSpend > 0 ? (cSpend / totalSpend * 100) : 0;
       const nPct = totalSpend > 0 ? (nSpend / totalSpend * 100) : 0;
       const hPct = totalSpend > 0 ? (hSpend / totalSpend * 100) : 0;
-      const fPct = totalSpend > 0 ? (fSpend / totalSpend * 100) : 0;
-      const lPct = totalSpend > 0 ? (lSpend / totalSpend * 100) : 0;
+      const oPct = totalSpend > 0 ? (oSpend / totalSpend * 100) : 0;
 
       const barCarbon = document.getElementById('bar-carbon');
-      if (barCarbon) barCarbon.style.width = `${cPct}%`;
+      if (barCarbon) { barCarbon.style.width = `${cPct}%`; barCarbon.title = `Carbon: ${formatMoneyUSD(cSpend)}`; }
       const barNeon = document.getElementById('bar-neon');
-      if (barNeon) barNeon.style.width = `${nPct}%`;
+      if (barNeon) { barNeon.style.width = `${nPct}%`; barNeon.title = `Neon: ${formatMoneyUSD(nSpend)}`; }
       const barHydrogen = document.getElementById('bar-hydrogen');
-      if (barHydrogen) barHydrogen.style.width = `${hPct}%`;
-      const barFlash = document.getElementById('bar-flash');
-      if (barFlash) barFlash.style.width = `${fPct}%`;
-      const barLite = document.getElementById('bar-lite');
-      if (barLite) barLite.style.width = `${lPct}%`;
+      if (barHydrogen) { barHydrogen.style.width = `${hPct}%`; barHydrogen.title = `Hydrogen: ${formatMoneyUSD(hSpend)}`; }
+      const barOpencode = document.getElementById('bar-opencode');
+      if (barOpencode) { barOpencode.style.width = `${oPct}%`; barOpencode.title = `OpenCode Go: ${formatMoneyUSD(oSpend)}`; }
 
       const legCarbon = document.getElementById('legend-carbon');
       if (legCarbon) legCarbon.textContent = `Carbon: ${formatMoneyUSD(cSpend)} (${cPct.toFixed(1)}%)`;
@@ -2256,29 +3092,57 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (legNeon) legNeon.textContent = `Neon: ${formatMoneyUSD(nSpend)} (${nPct.toFixed(1)}%)`;
       const legHydrogen = document.getElementById('legend-hydrogen');
       if (legHydrogen) legHydrogen.textContent = `Hydrogen: ${formatMoneyUSD(hSpend)} (${hPct.toFixed(1)}%)`;
-      const legFlash = document.getElementById('legend-flash');
-      if (legFlash) legFlash.textContent = `Flash: ${formatMoneyUSD(fSpend)} (${fPct.toFixed(1)}%)`;
-      const legLite = document.getElementById('legend-lite');
-      if (legLite) legLite.textContent = `Flash-Lite: ${formatMoneyUSD(lSpend)} (${lPct.toFixed(1)}%)`;
+      const legOpencode = document.getElementById('legend-opencode');
+      if (legOpencode) legOpencode.textContent = `OpenCode Go: ${formatMoneyUSD(oSpend)} (${oPct.toFixed(1)}%)`;
+
+      // OpenCode Go summary bar values
+      const ocJobsCount = summary.opencode_jobs_count !== undefined ? summary.opencode_jobs_count : (state.opencodeSummary?.jobs_total ?? (state.opencodeJobs || []).length);
+      const ocCostUsd = summary.opencode_cost_usd !== undefined ? summary.opencode_cost_usd : oSpend;
+      const ocSummary = summary.opencode_share || {};
+      let ocTokensTotal = 0;
+      Object.keys(models).forEach(k => {
+        if (isOpencodeModelId(k)) ocTokensTotal += (models[k]?.total_tokens || 0);
+      });
+      if (ocTokensTotal === 0 && summary.opencode_tokens_total !== undefined) {
+        ocTokensTotal = Number(summary.opencode_tokens_total || 0);
+      }
+      const elOcJobs = document.getElementById('analytics-opencode-jobs-count');
+      const elOcCost = document.getElementById('analytics-opencode-cost-usd');
+      const elOcTokens = document.getElementById('analytics-opencode-tokens');
+      const elOcShareBadge = document.getElementById('analytics-opencode-share-badge');
+      if (elOcJobs) elOcJobs.textContent = String(ocJobsCount);
+      if (elOcCost) elOcCost.textContent = formatMoneyUSD(ocCostUsd);
+      if (elOcTokens) elOcTokens.textContent = formatTokens(ocTokensTotal);
+      if (elOcShareBadge) {
+        if (ocSummary.opencode_ready) {
+          const curPct = Math.round((ocSummary.current_share || 0) * 100);
+          const tgtPct = Math.round((ocSummary.target_share ?? 0.45) * 100);
+          elOcShareBadge.textContent = `⚙️ OpenCode Ready: ${curPct}% / ${tgtPct}% Target`;
+          elOcShareBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-200 border border-amber-500/40';
+        } else {
+          elOcShareBadge.textContent = 'OpenCode CLI Not Ready';
+          elOcShareBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-800/80 text-slate-400 border border-slate-700';
+        }
+      }
 
       // 3. Render table
-      tbody.innerHTML = Object.keys(MODEL_SPECS).map(key => {
-        const spec = MODEL_SPECS[key];
+      tbody.innerHTML = displayKeys.map(key => {
+        const spec = getEffectiveModelSpec(key, models[key]);
         const s = models[key] || { task_count: 0, input_tokens: 0, output_tokens: 0, cache_tokens: 0, total_tokens: 0, cost_usd: 0, cost_vnd: 0, saved_usd: 0, cache_hit_rate: 0 };
         return `
           <tr class="hover:bg-slate-800/30 transition font-mono">
             <td class="py-3 px-4 font-bold text-white">${getModelBadge(key)}</td>
-            <td class="py-3 px-4 text-slate-400 uppercase text-[10px]">${spec.tier}</td>
-            <td class="py-3 px-4 text-center font-bold text-slate-200">${s.task_count}</td>
-            <td class="py-3 px-4 text-cyan-400">${s.input_tokens.toLocaleString()}</td>
-            <td class="py-3 px-4 text-purple-400">${s.output_tokens.toLocaleString()}</td>
-            <td class="py-3 px-4 text-emerald-400">${s.cache_tokens.toLocaleString()}</td>
-            <td class="py-3 px-4 font-bold text-slate-200">${s.total_tokens.toLocaleString()}</td>
-            <td class="py-3 px-4 text-emerald-300">${s.cache_hit_rate}%</td>
+            <td class="py-3 px-4 text-slate-400 uppercase text-[10px]">${escapeHtml(spec.tier)}</td>
+            <td class="py-3 px-4 text-center font-bold text-slate-200">${Number(s.task_count || 0)}</td>
+            <td class="py-3 px-4 text-cyan-400">${Number(s.input_tokens || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 text-purple-400">${Number(s.output_tokens || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 text-emerald-400">${Number(s.cache_tokens || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 font-bold text-slate-200">${Number(s.total_tokens || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 text-emerald-300">${Number(s.cache_hit_rate || 0)}%</td>
             <td class="py-3 px-4 text-indigo-300 font-bold">${formatMoneyUSD(s.cost_usd)}</td>
             <td class="py-3 px-4 text-slate-400">~${formatMoneyVND(s.cost_vnd)}</td>
             <td class="py-3 px-4 text-emerald-400">+${formatMoneyUSD(s.saved_usd)}</td>
-            <td class="py-3 px-4 text-right text-slate-500 text-[10px]">$${spec.rates.in} / $${spec.rates.out} / $${spec.rates.cache}</td>
+            <td class="py-3 px-4 text-right text-slate-500 text-[10px]">$${escapeHtml(spec.rates.in)} / $${escapeHtml(spec.rates.out)} / $${escapeHtml(spec.rates.cache)}</td>
           </tr>
         `;
       }).join('');
@@ -2301,8 +3165,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator' && m !== 'orchestrator-carbon') return false;
           if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
           if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
-          if (modelFilter === 'flash' && (!m.includes('flash') || m.includes('lite'))) return false;
-          if (modelFilter === 'lite' && !m.includes('lite')) return false;
+          if (modelFilter === 'opencode' && !isOpencodeModelId(m)) return false;
           if (modelFilter === 'desktop' && !m.includes('desktop')) return false;
         }
         if (effortFilter !== 'all') {
@@ -2333,14 +3196,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         let killBtn = '';
         if (t.status === 'running') {
           killBtn = `
-            <button onclick="killTask('${t.task_id}')" class="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px] transition">
+            <button type="button" data-kill-task-id="${escapeHtml(t.task_id)}" class="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px] transition">
               Kill
             </button>
           `;
         }
         const actionBtn = `
           <div class="flex items-center justify-center space-x-1.5">
-            <button onclick="openAgentLiveModal('${t.task_id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-[10px] transition flex items-center gap-1" title="Xem chi tiết các bước Agent đã thực hiện">
+            <button type="button" data-open-task-modal-id="${escapeHtml(t.task_id)}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-[10px] transition flex items-center gap-1" title="Xem chi tiết các bước Agent đã thực hiện">
               <span>👁️ Logs</span>
             </button>
             ${killBtn}
@@ -2353,10 +3216,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <td class="py-3 px-4">${getAgentBadge(t.agent_type)}</td>
             <td class="py-3 px-4">${getModelBadge(t.model, t.reasoning_effort)}</td>
             <td class="py-3 px-4">${getStatusBadge(t.status)}</td>
-            <td class="py-3 px-4 font-mono text-cyan-400">${tok.input.toLocaleString()}</td>
-            <td class="py-3 px-4 font-mono text-purple-400">${tok.output.toLocaleString()}</td>
-            <td class="py-3 px-4 font-mono text-emerald-400">${tok.cache.toLocaleString()}</td>
-            <td class="py-3 px-4 font-mono font-bold text-slate-200">${tok.total.toLocaleString()}</td>
+            <td class="py-3 px-4 font-mono text-cyan-400">${Number(tok.input || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 font-mono text-purple-400">${Number(tok.output || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 font-mono text-emerald-400">${Number(tok.cache || 0).toLocaleString()}</td>
+            <td class="py-3 px-4 font-mono font-bold text-slate-200">${Number(tok.total || 0).toLocaleString()}</td>
             <td class="py-3 px-4 font-mono text-emerald-300 font-semibold">${hitRate}%</td>
             <td class="py-3 px-4 font-mono">
               <span class="text-indigo-300 font-bold">${formatMoneyUSD(cost.usd)}</span>
@@ -2367,7 +3230,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <span class="text-[10px] text-emerald-500/80 block">~${formatMoneyVND(cost.saved_vnd)}</span>
             </td>
             <td class="py-3 px-4 text-center">${actionBtn}</td>
-            <td class="py-3 px-4 text-right text-slate-500 font-mono">${formatTime(t.updated_at || t.created_at)}</td>
+            <td class="py-3 px-4 text-right text-slate-500 font-mono">${escapeHtml(formatTime(t.updated_at || t.created_at))}</td>
           </tr>
         `;
       }).join('');
@@ -2430,8 +3293,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     // One-Click Audit Report Exporter (.md / .json)
     // ---------------------------------------------------------------------------
     function exportAuditReport(format = 'markdown') {
-      const url = `/api/audit/export?format=${format}`;
-      fetch(url)
+      const url = `/api/audit/export?format=${encodeURIComponent(format)}`;
+      apiFetch(url)
         .then(res => {
           if (!res.ok) throw new Error('Server export endpoint unavailable, falling back to client report generation');
           return format === 'json' ? res.json() : res.text();
@@ -2478,7 +3341,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
       md.push("");
       md.push("## 2. Compliance & Verification Signatures");
-      md.push("- **Model Taxonomy**: Verified Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Hydrogen, Flash, Flash-Lite pricing.");
+      md.push("- **Model Taxonomy**: Verified AGY Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Hydrogen, and 18 curated + dynamically discovered OpenCode Go CLI models pricing and Go allowances.");
       md.push("- **Disjoint Scope Verification**: Verified non-overlapping parallel builder workspaces.");
       md.push("- **Mission Status**: PASS (Automated Audit Signoff)");
       md.push("");
@@ -2524,6 +3387,35 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       updateDesktopShareBadge();
     }
 
+    function getRouterOpencodeTargetSharePct() {
+      const el = document.getElementById('router-target-opencode-share');
+      if (!el) return 45;
+      const raw = parseFloat(el.value);
+      if (isNaN(raw)) return 45;
+      if (raw > 0 && raw <= 1 && String(el.value).includes('.')) {
+        return Math.max(0, Math.min(100, Math.round(raw * 100)));
+      }
+      return Math.max(0, Math.min(100, Math.round(raw)));
+    }
+
+    function onRouterOpencodeTargetShareChange(val) {
+      const pct = getRouterOpencodeTargetSharePct();
+      const lbl = document.getElementById('router-target-opencode-share-label');
+      if (lbl) lbl.textContent = `${pct}%`;
+    }
+
+    function computeCurrentOpencodeSharePct() {
+      const ocShare = state.opencodeStatus?.opencode_share;
+      if (ocShare && ocShare.current_share !== undefined && ocShare.current_share !== null) {
+        const raw = Number(ocShare.current_share);
+        if (!isNaN(raw)) return (raw >= 0 && raw <= 1) ? Math.round(raw * 100) : Math.round(raw);
+      }
+      const tasks = Object.values(state.tasks || {});
+      if (tasks.length === 0) return 0;
+      const ocCount = tasks.filter(t => isOpencodeModelId(t.model)).length;
+      return Math.round((ocCount / tasks.length) * 100);
+    }
+
     function computeCurrentDesktopSharePct() {
       if (state.metrics && state.metrics.desktop_share !== undefined && state.metrics.desktop_share !== null) {
         const raw = Number(state.metrics.desktop_share);
@@ -2559,6 +3451,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     function openRouterModal() {
       const modal = document.getElementById('router-modal');
       if (modal) modal.classList.remove('hidden');
+      if (!state.opencodeModelsFetched) refreshModelsCatalog();
       const availEl = document.getElementById('router-desktop-available');
       if (availEl && !state.routerDesktopTouched && state.desktopStatus) {
         availEl.checked = Boolean(state.desktopStatus.ready);
@@ -2567,7 +3460,22 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (queueEl && state.desktopStatus && state.desktopStatus.lock_busy !== undefined) {
         queueEl.checked = Boolean(state.desktopStatus.lock_busy || (state.desktopSummary && state.desktopSummary.queue_depth > 0));
       }
+      const ocAvailEl = document.getElementById('router-opencode-available');
+      const ocQueueEl = document.getElementById('router-opencode-queue-busy');
+      if (ocAvailEl && !state.routerOpencodeTouched && state.opencodeStatus) {
+        const ocReady = state.opencodeStatus.ready !== undefined
+          ? Boolean(state.opencodeStatus.ready && state.opencodeStatus.available !== false)
+          : Boolean(state.opencodeStatus.available);
+        ocAvailEl.checked = ocReady;
+      }
+      if (ocQueueEl && state.opencodeStatus) {
+        const maxConc = Math.max(1, Number(state.opencodeStatus.max_concurrency ?? 4) || 4);
+        const activeCnt = Number(state.opencodeStatus.active_count ?? 0) || 0;
+        const qDepth = Number(state.opencodeSummary?.jobs_queued ?? state.opencodeStatus.queue_depth ?? 0) || 0;
+        ocQueueEl.checked = Boolean(state.opencodeStatus.pool_busy || state.opencodeStatus.lock_busy || activeCnt >= maxConc || qDepth >= maxConc);
+      }
       onRouterTargetShareChange();
+      onRouterOpencodeTargetShareChange();
     }
 
     function closeRouterModal() {
@@ -2589,6 +3497,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const queueBusy = Boolean(document.getElementById('router-queue-busy')?.checked);
       const targetSharePct = getRouterTargetSharePct();
       const desktopTargetShare = Number((targetSharePct / 100).toFixed(2));
+      const opencodeAvail = Boolean(document.getElementById('router-opencode-available')?.checked);
+      const preferOpencode = Boolean(document.getElementById('router-prefer-opencode')?.checked);
+      const opencodeQueueBusy = Boolean(document.getElementById('router-opencode-queue-busy')?.checked);
+      const opencodeTargetShare = Number((getRouterOpencodeTargetSharePct() / 100).toFixed(2));
+      const opencodeModel = (document.getElementById('router-opencode-model')?.value || '').trim();
 
       const payload = {
         agent_type: persona,
@@ -2602,10 +3515,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         desktop_available: desktopAvail,
         prefer_desktop: preferDesktop,
         desktop_target_share: desktopTargetShare,
-        desktop_queue_busy: queueBusy
+        desktop_queue_busy: queueBusy,
+        opencode_available: opencodeAvail,
+        prefer_opencode: preferOpencode,
+        opencode_target_share: opencodeTargetShare,
+        opencode_queue_busy: opencodeQueueBusy
       };
+      if (opencodeModel) payload.opencode_model = opencodeModel;
 
-      fetch('/api/router/recommend', {
+      apiFetch('/api/router/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -2626,6 +3544,107 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
     }
 
+    function isDeepseekPeakUtc(now = new Date()) {
+      const day = now.getUTCDay(); // 1..5 Mon-Fri
+      if (day < 1 || day > 5) return false;
+      const h = now.getUTCHours();
+      return (h >= 1 && h < 4) || (h >= 6 && h < 10);
+    }
+
+    function selectFallbackOpencodeModel(p, agent, comp, files, budget) {
+      const preferred = String(p.opencode_model || '').trim();
+      const strongPersonas = ['orchestrator', 'spec-engineer', 'task-planner', 'code-reviewer'];
+      const debugPersonas = ['debugger', 'performance-auditor'];
+      const microPersonas = ['code-simplifier', 'doc-generator', 'observability', 'observability-and-instrumentation'];
+      const builderPersonas = ['builder', 'software-builder', 'ui-builder', 'frontend-engineer'];
+      const bulkPersonas = ['test-engineer', 'scout', 'codebase-researcher'];
+
+      let chain = [];
+      if (comp === 'critical') {
+        chain = ['opencode-go/kimi-k3.1-pro', 'opencode-go/glm-5.4', 'opencode-go/glm-5.3', 'opencode-go/qwen4-max', 'opencode-go/grok-4.7', 'opencode-go/qwen3.8-max'];
+      } else if (debugPersonas.includes(agent)) {
+        chain = ['opencode-go/deepseek-v4-pro', 'opencode-go/minimax-m4', 'opencode-go/mimo-v2.6-pro', 'opencode-go/glm-5.4', 'opencode-go/glm-5.3'];
+      } else if (strongPersonas.includes(agent) || comp === 'high') {
+        chain = ['opencode-go/glm-5.4', 'opencode-go/glm-5.3', 'opencode-go/qwen4-max', 'opencode-go/kimi-k3.1-pro', 'opencode-go/qwen3.8-max', 'opencode-go/grok-4.7'];
+      } else if (microPersonas.includes(agent)) {
+        chain = ['speed_first', 'latency_sensitive', 'cost_saving', 'cost_first'].includes(budget)
+          ? ['opencode-go/hy4-flash', 'opencode-go/gpt-6-luna', 'opencode-go/claude-haiku-5-5', 'opencode-go/glm-5.3-flash']
+          : ['opencode-go/glm-5.3-flash', 'opencode-go/gpt-6-luna', 'opencode-go/claude-haiku-5-5', 'opencode-go/hy4-flash'];
+      } else if (bulkPersonas.includes(agent)) {
+        chain = ['opencode-go/hy4-flash', 'opencode-go/gpt-6-luna', 'opencode-go/claude-haiku-5-5', 'opencode-go/glm-5.3-flash', 'opencode-go/qwen3.8-flash'];
+      } else if (builderPersonas.includes(agent) || (comp === 'medium' && files >= 3)) {
+        chain = ['cost_saving', 'cost_first', 'speed_first', 'latency_sensitive'].includes(budget)
+          ? ['opencode-go/hy4-flash', 'opencode-go/gpt-6-luna', 'opencode-go/claude-haiku-5-5', 'opencode-go/qwen3.8-flash', 'opencode-go/minimax-m3.1-flash']
+          : ['opencode-go/deepseek-v4.1-flash', 'opencode-go/gpt-5.6-luna', 'opencode-go/minimax-m3.1-flash', 'opencode-go/qwen3.8-flash', 'opencode-go/deepseek-v4.1-flash-fast', 'opencode-go/glm-5.4'];
+      } else if (comp === 'low' || ['cost_saving', 'cost_first'].includes(budget)) {
+        chain = ['opencode-go/glm-5.3-flash', 'opencode-go/gpt-6-luna', 'opencode-go/claude-haiku-5-5', 'opencode-go/hy4-flash'];
+      } else {
+        chain = ['opencode-go/deepseek-v4.1-flash', 'opencode-go/gpt-5.6-luna', 'opencode-go/minimax-m3.1-flash', 'opencode-go/qwen3.8-flash'];
+      }
+
+      const inPeak = isDeepseekPeakUtc();
+      let chosen = chain[0];
+      let rotatedFrom = null;
+      let rotationReason = null;
+
+      if (preferred && (MODEL_SPECS[preferred] || state.opencodeModelsCatalog?.[preferred] || isOpencodeModelId(preferred))) {
+        chosen = preferred;
+      } else if (inPeak) {
+        const offPeakPeer = chain.find(m => !MODEL_SPECS[m]?.peakDs);
+        if (offPeakPeer && offPeakPeer !== chain[0]) {
+          rotatedFrom = chain[0];
+          rotationReason = 'peak_window_2x';
+          chosen = offPeakPeer;
+        }
+      }
+
+      const spec = getEffectiveModelSpec(chosen);
+      const supportedEfforts = Array.isArray(spec.efforts) ? spec.efforts : [];
+      let effort = spec.defaultEffort ?? null;
+      if (supportedEfforts.length === 0) {
+        effort = null;
+      } else if (comp === 'critical' || budget === 'quality_first') {
+        if (supportedEfforts.includes('max')) effort = 'max';
+        else if (supportedEfforts.includes('xhigh')) effort = 'xhigh';
+        else if (supportedEfforts.includes('high')) effort = 'high';
+      } else if (['speed_first', 'latency_sensitive'].includes(budget)) {
+        if (supportedEfforts.includes('none')) effort = 'none';
+        else if (supportedEfforts.includes('low')) effort = 'low';
+      } else if (agent === 'test-engineer' && supportedEfforts.includes('high')) {
+        effort = 'high';
+      } else if ((agent === 'scout' || agent === 'codebase-researcher') && supportedEfforts.includes('none')) {
+        effort = 'none';
+      }
+      if (effort !== null && supportedEfforts.length > 0 && !supportedEfforts.includes(effort)) {
+        effort = spec.defaultEffort && supportedEfforts.includes(spec.defaultEffort) ? spec.defaultEffort : supportedEfforts[0];
+      }
+
+      const plan = state.opencodePlan || 'go';
+      const allowAmt = spec.go_monthly_usage?.[plan] ?? spec.allowance ?? null;
+      const tier = spec.tier || 'opencode_swe';
+      const fallback = (tier === 'opencode_frontier' || tier === 'opencode_reasoning') ? 'gemini-4-neon' : 'gemini-4-hydrogen';
+      const rateIn = spec.rates?.in ?? 0;
+      const costTier = rateIn >= 1.9 ? '$$$$' : (rateIn >= 0.4 ? '$$$' : (rateIn >= 0.14 ? '$$' : '$'));
+      const rotNote = rotatedFrom ? ` [rotated from ${rotatedFrom.replace('opencode-go/', '')} (${rotationReason})]` : '';
+
+      return {
+        model: chosen,
+        reasoning_effort: effort,
+        tier: tier,
+        execution_mode: 'opencode_cli',
+        provider: chosen.includes('/') ? chosen.split('/')[0] : 'opencode-go',
+        provider_model: chosen,
+        go_allowance_usd: allowAmt,
+        rotated_from: rotatedFrom,
+        rotation_reason: rotationReason,
+        candidate_chain: chain.slice(0, 4),
+        peak_window_active: Boolean(spec.peakDs && inPeak),
+        rationale: `OpenCode CLI channel selected ${chosen.replace('opencode-go/', '')} (effort=${effort || 'none'}${allowAmt ? `, $${allowAmt}/mo ${plan}` : ''})${rotNote} by 4-tier profile & peak/quota balance.`,
+        estimated_cost_tier: costTier,
+        fallback_model: fallback
+      };
+    }
+
     function fallbackRouterRecommendation(p) {
       const agent = (p.agent_type || '').toLowerCase().trim();
       const comp = (p.complexity || 'medium').toLowerCase().trim();
@@ -2641,14 +3660,24 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const currentShare = computeCurrentDesktopSharePct() / 100;
       const isApiOnly = (budget === 'api_only') || !desktopAvail || targetShare <= 0;
       const fileCount = parseInt(p.file_count ?? 0, 10);
+      const opencodeAvail = Boolean(p.opencode_available);
+      const preferOpencode = Boolean(p.prefer_opencode);
+      const opencodeQueueBusy = Boolean(p.opencode_queue_busy);
+      const rawOcTarget = (p.opencode_target_share !== undefined && p.opencode_target_share !== null) ? Number(p.opencode_target_share) : 0.45;
+      const ocTargetShare = isNaN(rawOcTarget) ? 0.45 : Math.max(0, Math.min(1, rawOcTarget > 1 ? rawOcTarget / 100 : rawOcTarget));
+      const currentOcShare = computeCurrentOpencodeSharePct() / 100;
+      const opencodeModeRequested = ['opencode_first', 'opencode_only', 'offload_heavy_to_opencode', 'hybrid_opencode'].includes(budget) || preferOpencode;
+      const effectiveOcTarget = opencodeModeRequested ? 1.0 : ocTargetShare;
 
       let model = 'gemini-4-hydrogen';
       let effort = null;
       let tier = 'high_throughput';
       let rationale = '';
       let costTier = '$$$';
-      let fallback = 'gemini-3.8-flash';
+      let fallback = 'gemini-4-neon';
       let cbMeta = null;
+      let ocRec = null;
+      let ocSpilloverNote = '';
 
       // =========================================================================
       // RULE 1: STRICT SECURITY & FRONTIER GUARDRAIL (Zero-Downgrade Invariant)
@@ -2669,6 +3698,30 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const desktopNote = (!isApiOnly && queueBusy && desktopEligibleAgent)
         ? ' (Desktop queue busy; routed to API fleet peer.)'
         : '';
+
+      const ocEligible = opencodeAvail && budget !== 'api_only' && retries === 0 && !isSecurityTask;
+      if (ocEligible) {
+        if (effectiveOcTarget <= 0) {
+          ocSpilloverNote = ' (OpenCode channel target share disabled; routed to AGY API fleet.)';
+        } else if (opencodeQueueBusy) {
+          ocSpilloverNote = ' (OpenCode worker pool saturated; spilled over to AGY API fleet.)';
+        } else if (currentOcShare >= effectiveOcTarget) {
+          ocSpilloverNote = ' (OpenCode share reached target; spilled over to AGY API fleet.)';
+        } else {
+          const profilePreferred = ['quality_first', 'cost_saving', 'cost_first', 'opencode_first', 'offload_heavy_to_opencode', 'hybrid_opencode', 'opencode_only'].includes(budget)
+            || ['high', 'critical'].includes(comp)
+            || ['orchestrator', 'spec-engineer', 'task-planner', 'code-reviewer', 'debugger', 'performance-auditor', 'code-simplifier', 'doc-generator', 'observability', 'observability-and-instrumentation'].includes(agent)
+            || (['builder', 'software-builder', 'ui-builder', 'frontend-engineer'].includes(agent) && fileCount >= 3)
+            || agent === 'debugger';
+          if (opencodeModeRequested || profilePreferred || currentOcShare > 0) {
+            ocRec = selectFallbackOpencodeModel(p, agent, comp, fileCount, budget);
+            ocRec.opencode_target_share = effectiveOcTarget;
+            ocRec.current_opencode_share = currentOcShare;
+          } else {
+            ocSpilloverNote = ' (Task profile balanced onto AGY API fleet to preserve OpenCode Go allowance.)';
+          }
+        }
+      }
 
       if (isSecurityTask) {
         model = 'gemini-4-carbon';
@@ -2710,9 +3763,20 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         cbMeta = { status: 'retrying', stage: 1, retries: retries, retry_count: retries, max_self_retries: 1, escalate_to: 'gemini-4-neon' };
       }
       // =========================================================================
+      // RULE 1.6: OPENCODE GO CLI CHANNEL (Allowance-Balanced Peer)
+      // =========================================================================
+      else if (ocRec) {
+        model = ocRec.model;
+        effort = ocRec.reasoning_effort;
+        tier = ocRec.tier;
+        rationale = ocRec.rationale;
+        costTier = ocRec.estimated_cost_tier;
+        fallback = ocRec.fallback_model;
+      }
+      // =========================================================================
       // RULE 1.5: 60% CONDITIONAL DESKTOP PEER OFFLOAD GATE ($0 API BURN)
       // Only active when desktop_available=true, budget != 'api_only', !queue_busy.
-      // When unchecked or api_only, 100% pure Neon/Hydrogen/Carbon/Flash routing.
+      // When unchecked or api_only, 100% pure Neon/Hydrogen/Carbon routing.
       // =========================================================================
       else if (
         !isApiOnly
@@ -2787,12 +3851,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         || ['speed_first', 'latency_sensitive'].includes(budget)
       ) {
         if (budget === 'cost_saving' || budget === 'cost_first') {
-          model = 'gemini-3.8-flash';
-          effort = 'low';
-          tier = 'cost_efficient';
-          rationale = 'Parallel code implementation in cost-saving mode dispatched to Gemini 3.8 Flash (low effort).' + desktopNote;
-          costTier = '$$';
-          fallback = 'gemini-4-hydrogen';
+          model = 'gemini-4-hydrogen';
+          effort = ['scout', 'codebase-researcher'].includes(agent) ? 'low' : 'medium';
+          tier = 'high_throughput';
+          rationale = 'Bounded code implementation or testing in cost-saving mode dispatched to Gemini 4 Hydrogen (cheapest AGY API tier).' + desktopNote + ocSpilloverNote;
+          costTier = '$$$';
+          fallback = 'gemini-4-neon';
         } else if (budget === 'quality_first' && comp === 'medium') {
           model = 'gemini-4-neon';
           effort = 'high';
@@ -2805,23 +3869,26 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           effort = comp === 'medium' ? 'high' : 'medium';
           cbMeta = { status: 'active', stage: 0, retry_count: retries, max_self_retries: 2, escalate_to: 'gemini-4-neon' };
           tier = 'high_throughput';
-          rationale = 'Bounded parallel code implementation, testing, or reconnaissance dispatched to Gemini 4 Hydrogen for 2.5x speed and 198 tok/s throughput.' + desktopNote;
+          rationale = 'Bounded parallel code implementation, testing, or reconnaissance dispatched to Gemini 4 Hydrogen for 2.5x speed and 198 tok/s throughput.' + desktopNote + ocSpilloverNote;
           costTier = '$$$';
-          fallback = 'gemini-3.8-flash';
+          fallback = 'gemini-4-neon';
         }
       }
       // =========================================================================
       // RULE 5: MICRO-TIER / TELEMETRY / DOCS / FORMATTING
       // =========================================================================
       else {
-        model = 'gemini-3.8-flash';
+        model = 'gemini-4-hydrogen';
         effort = 'low';
-        tier = 'cost_efficient';
-        rationale = 'Low-complexity telemetry, doc formatting, or micro-task dispatched to Gemini 3.8 Flash (low effort).' + desktopNote;
-        costTier = '$';
-        fallback = 'gemini-4-hydrogen';
+        tier = 'high_throughput';
+        rationale = 'Low-complexity telemetry, doc formatting, or micro-task dispatched to Gemini 4 Hydrogen (low).' + desktopNote + ocSpilloverNote;
+        costTier = '$$$';
+        fallback = 'gemini-4-neon';
       }
 
+      if (ocSpilloverNote && rationale.indexOf(ocSpilloverNote.trim()) === -1) {
+        rationale += ocSpilloverNote;
+      }
       const rec = {
         model: model,
         reasoning_effort: effort,
@@ -2830,6 +3897,20 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         estimated_cost_tier: costTier,
         fallback_model: fallback
       };
+      if (ocRec) {
+        rec.execution_mode = 'opencode_cli';
+        rec.provider = ocRec.provider || 'opencode-go';
+        rec.provider_model = ocRec.provider_model;
+        rec.go_allowance_usd = ocRec.go_allowance_usd;
+        rec.opencode_target_share = ocRec.opencode_target_share;
+        rec.current_opencode_share = ocRec.current_opencode_share;
+        if (ocRec.rotated_from) rec.rotated_from = ocRec.rotated_from;
+        if (ocRec.rotation_reason) rec.rotation_reason = ocRec.rotation_reason;
+        if (ocRec.peak_window_active) rec.peak_window_active = ocRec.peak_window_active;
+      } else if (ocSpilloverNote) {
+        rec.opencode_spillover_reason = (ocSpilloverNote.includes('queue busy') || ocSpilloverNote.includes('saturated')) ? 'queue_busy'
+          : (ocSpilloverNote.includes('target') ? 'target_share_reached' : 'profile_balanced_agy');
+      }
       if (model === 'gemini-desktop-app') {
         rec.execution_mode = 'desktop_bridge';
         rec.desktop_share = currentShare;
@@ -2896,10 +3977,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       
       const elEffort = document.getElementById('router-effort-pill');
       if (rec.reasoning_effort) {
-        const eff = rec.reasoning_effort.toLowerCase();
+        const eff = String(rec.reasoning_effort).toLowerCase();
         let effBadgeClass = 'bg-slate-800 text-slate-300 border border-slate-700';
-        let effLabel = `Reasoning: ${rec.reasoning_effort.toUpperCase()}`;
-        if (eff === 'xhigh') {
+        let effLabel = `Reasoning: ${String(rec.reasoning_effort).toUpperCase()}`;
+        if (eff === 'max') {
+          effBadgeClass = 'bg-amber-500/25 text-amber-200 border border-amber-400/60 animate-pulse shadow-sm shadow-amber-500/20';
+          effLabel = 'Reasoning: MAX [Thinking]';
+        } else if (eff === 'xhigh') {
           effBadgeClass = 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 animate-pulse shadow-sm shadow-cyan-500/20';
           effLabel = 'Reasoning: XHIGH [Thinking]';
         } else if (eff === 'high') {
@@ -2911,8 +3995,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         } else if (eff === 'low') {
           effBadgeClass = 'bg-slate-800 text-slate-300 border border-slate-700';
           effLabel = 'Reasoning: LOW [Thinking]';
+        } else if (eff === 'minimal') {
+          effBadgeClass = 'bg-slate-800 text-slate-400 border border-slate-700';
+          effLabel = 'Reasoning: MINIMAL';
+        } else if (eff === 'none') {
+          effBadgeClass = 'bg-slate-800 text-slate-400 border border-slate-700';
+          effLabel = 'Reasoning: NONE';
         }
-        elEffort.innerHTML = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${effBadgeClass}">${effLabel}</span>`;
+        elEffort.innerHTML = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold ${effBadgeClass}">${escapeHtml(effLabel)}</span>`;
       } else {
         elEffort.innerHTML = `<span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400 border border-slate-700">Standard (None)</span>`;
       }
@@ -2920,14 +4010,48 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       document.getElementById('router-tier-badge').textContent = `tier: ${rec.tier || 'mid_frontier'}`;
       document.getElementById('router-rationale').textContent = rec.rationale || 'Optimal tier determined based on task scope and blast radius.';
       document.getElementById('router-fallback').textContent = rec.fallback_model || 'gemini-4-neon';
+
+      const ocMetaEl = document.getElementById('router-opencode-meta');
+      if (ocMetaEl) {
+        const isOc = isOpencodeModelId(rec.model) || rec.execution_mode === 'opencode_cli';
+        if (isOc) {
+          const tgt = rec.opencode_target_share !== undefined ? Math.round(Number(rec.opencode_target_share) * 100) : 45;
+          const cur = rec.current_opencode_share !== undefined && rec.current_opencode_share !== null ? `${Math.round(Number(rec.current_opencode_share) * 100)}%` : 'n/a';
+          const rotLine = rec.rotated_from
+            ? `<div>Rotation: <span class="text-amber-300">${escapeHtml(rec.rotated_from)} &rarr; ${escapeHtml(rec.model)}</span> (${escapeHtml(rec.rotation_reason || 'auto')})</div>`
+            : '';
+          const utilStr = rec.monthly_utilization !== undefined && rec.monthly_utilization !== null
+            ? ` &middot; Util: <span class="text-white">${(Number(rec.monthly_utilization) * 100).toFixed(1)}%</span>`
+            : '';
+          const goAllowStr = (rec.go_allowance_usd !== undefined && rec.go_allowance_usd !== null) ? escapeHtml(rec.go_allowance_usd) : '-';
+          ocMetaEl.innerHTML = `<div>Provider: <span class="text-white">${escapeHtml(rec.provider || 'opencode-go')}</span> &middot; Model: <span class="text-white">${escapeHtml(rec.provider_model || rec.model)}</span></div><div>Go Allowance: <span class="text-white">$${goAllowStr}/mo</span> &middot; Target Share: <span class="text-white">${tgt}%</span> &middot; Current: <span class="text-white">${cur}</span>${utilStr}</div>${rotLine}`;
+          ocMetaEl.classList.remove('hidden');
+        } else {
+          ocMetaEl.classList.add('hidden');
+          ocMetaEl.innerHTML = '';
+        }
+      }
+    }
+
+    function shellQuoteArg(val) {
+      const s = String(val ?? '');
+      if (/^[A-Za-z0-9_./:@+-]+$/.test(s)) return s;
+      return `'${s.replace(/'/g, "'\\\\''")}'`;
     }
 
     function copyRouterCliCommand() {
       if (!lastRouterRecommendation) return;
       const { rec, input } = lastRouterRecommendation;
-      let cmd = `python3 packages/orchestrator/client.py update --task TASK-XX --agent ${input.agent_type} --status running --model ${rec.model} --complexity ${input.complexity}`;
-      if (rec.reasoning_effort) {
-        cmd += ` --reasoning-effort ${rec.reasoning_effort}`;
+      let cmd;
+      if (isOpencodeModelId(rec.model) || rec.execution_mode === 'opencode_cli') {
+        cmd = `python3 packages/orchestrator/client.py opencode-dispatch --task TASK-XX --agent ${shellQuoteArg(input.agent_type || 'builder')} --model ${shellQuoteArg(rec.model)}`;
+        if (rec.reasoning_effort) cmd += ` --reasoning-effort ${shellQuoteArg(rec.reasoning_effort)}`;
+        cmd += ` --workspace . --sync --prompt "<BOUNDED_PROMPT>"`;
+      } else {
+        cmd = `python3 packages/orchestrator/client.py update --task TASK-XX --agent ${shellQuoteArg(input.agent_type || 'builder')} --status running --model ${shellQuoteArg(rec.model)} --complexity ${shellQuoteArg(input.complexity || 'medium')}`;
+        if (rec.reasoning_effort) {
+          cmd += ` --reasoning-effort ${shellQuoteArg(rec.reasoning_effort)}`;
+        }
       }
       navigator.clipboard.writeText(cmd).then(() => {
         alert('Copied CLI command to clipboard:\\n\\n' + cmd);
@@ -2958,7 +4082,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         el.className = `log-item font-mono py-0.5 border-b border-slate-900/40 hover:bg-slate-900/60 flex items-start space-x-2`;
         el.dataset.level = log.level || 'info';
         el.innerHTML = `
-          <span class="text-slate-600 select-none">${timeStr}</span>
+          <span class="text-slate-600 select-none">${escapeHtml(timeStr)}</span>
           <span class="px-1.5 rounded text-[10px] font-bold uppercase ${color} bg-slate-900 border border-slate-800">${escapeHtml(log.level)}</span>
           <span class="text-indigo-400 font-semibold">[${escapeHtml(log.task_id || 'SYS')}]</span>
           <span class="text-slate-400 text-[10px]">(${escapeHtml(log.agent_type)})</span>
@@ -3005,13 +4129,20 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     function resetState() {
       if (!confirm('Are you sure you want to reset all tasks and telemetry state?')) return;
-      fetch('/api/reset', { method: 'POST' })
+      apiFetch('/api/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      })
         .then(r => r.json())
         .then(() => {
           state.tasks = {};
           state.logs = [];
           state.desktopJobs = [];
           state.desktopSummary = { quota_saved_usd: 0, quota_saved_vnd: 0, queue_depth: 0 };
+          state.opencodeJobs = [];
+          state.opencodeStatus = null;
+          state.opencodeSummary = { jobs_queued: 0, jobs_running: 0, jobs_completed: 0, cost_usd: 0, tokens_total: 0 };
           renderTasksTable();
           renderHistoryTable();
           if (currentTaskView === 'dag') renderDagView();
@@ -3020,7 +4151,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           updatePipelineStages();
           fallbackModelAnalytics();
           renderDesktopJobsTable();
+          renderOpencodeJobsTable();
           refreshDesktopStatus();
+          refreshOpencodeStatus();
+          refreshOpencodeJobs();
         });
     }
 
@@ -3028,7 +4162,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const dot = document.getElementById('sse-dot');
       const status = document.getElementById('sse-status');
       
-      const evtSource = new EventSource('/events');
+      const sseToken = getOrchestratorAuthToken();
+      const evtSource = new EventSource(sseToken ? `/events?token=${encodeURIComponent(sseToken)}` : '/events');
 
       evtSource.onopen = () => {
         dot.className = "h-2 w-2 rounded-full bg-emerald-400";
@@ -3044,6 +4179,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         const data = JSON.parse(e.data);
         state.tasks = {};
         (data.tasks || []).forEach(t => { state.tasks[t.task_id] = t; });
+        if (Array.isArray(data.opencode_jobs)) {
+          state.opencodeJobs = data.opencode_jobs;
+          renderOpencodeJobsTable();
+        }
+        if (data.opencode) {
+          state.opencodeSummary = { ...state.opencodeSummary, ...data.opencode };
+        }
         state.metrics = data.metrics || state.metrics;
         renderMetrics(state.metrics);
         renderTasksTable();
@@ -3051,7 +4193,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         if (currentTaskView === 'dag') renderDagView();
         updatePipelineStages();
         fallbackModelAnalytics();
-        
+
         clearLogConsole();
         (data.logs || []).forEach(l => appendLogElement(l));
       });
@@ -3078,9 +4220,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           state.metrics = data.metrics;
           renderMetrics(data.metrics);
         }
-        fetch('/api/state')
+        apiFetch('/api/state')
           .then(r => r.json())
           .then(full => {
+            if (Array.isArray(full.opencode_jobs)) {
+              state.opencodeJobs = full.opencode_jobs;
+              renderOpencodeJobsTable();
+            }
+            if (full.opencode) {
+              state.opencodeSummary = { ...state.opencodeSummary, ...full.opencode };
+            }
             if (full.tasks) {
               state.tasks = {};
               full.tasks.forEach(t => { state.tasks[t.task_id] = t; });
@@ -3103,6 +4252,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         state.logs = [];
         state.desktopJobs = [];
         state.desktopSummary = { quota_saved_usd: 0, quota_saved_vnd: 0, queue_depth: 0 };
+        state.opencodeJobs = [];
+        state.opencodeStatus = null;
+        state.opencodeSummary = { jobs_queued: 0, jobs_running: 0, jobs_completed: 0, cost_usd: 0, tokens_total: 0 };
         renderTasksTable();
         renderHistoryTable();
         if (currentTaskView === 'dag') renderDagView();
@@ -3111,7 +4263,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         updatePipelineStages();
         fallbackModelAnalytics();
         renderDesktopJobsTable();
+        renderOpencodeJobsTable();
         refreshDesktopStatus();
+        refreshOpencodeStatus();
+        refreshOpencodeJobs();
       });
 
       ['desktop_job_queued', 'desktop_job_started', 'desktop_job_completed', 'desktop_job_failed', 'desktop_job_cancelled'].forEach(evtName => {
@@ -3139,9 +4294,35 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         });
       });
 
+      ['opencode_job_queued', 'opencode_job_started', 'opencode_job_completed', 'opencode_job_failed', 'opencode_job_cancelled'].forEach(evtName => {
+        evtSource.addEventListener(evtName, (e) => {
+          try {
+            const payload = JSON.parse(e.data || '{}');
+            const job = payload.job || payload;
+            if (job && job.job_id) {
+              const idx = state.opencodeJobs.findIndex(j => j.job_id === job.job_id);
+              if (idx >= 0) {
+                state.opencodeJobs[idx] = job;
+              } else {
+                state.opencodeJobs.unshift(job);
+              }
+              renderOpencodeJobsTable();
+            }
+            if (payload.metrics) {
+              state.opencodeSummary = { ...state.opencodeSummary, ...payload.metrics };
+              state.metrics = payload.metrics;
+              renderMetrics(state.metrics);
+            }
+          } catch (err) {}
+          refreshOpencodeStatus();
+          refreshOpencodeJobs();
+          if (currentTab === 'analytics') refreshModelAnalytics();
+        });
+      });
+
       // Periodic state sync fallback (4s)
       setInterval(() => {
-        fetch('/api/state')
+        apiFetch('/api/state')
           .then(r => r.json())
           .then(full => {
             if (full && full.tasks) {
@@ -3155,6 +4336,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               renderHistoryTable();
               if (currentTaskView === 'dag') renderDagView();
               updatePipelineStages();
+            }
+            if (full && Array.isArray(full.opencode_jobs)) {
+              state.opencodeJobs = full.opencode_jobs;
+              renderOpencodeJobsTable();
+            }
+            if (full && full.opencode) {
+              state.opencodeSummary = { ...state.opencodeSummary, ...full.opencode };
             }
           })
           .catch(() => {});
@@ -3255,7 +4443,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     function refreshAgentLiveModal(isInitial = false) {
       if (!activeModalTaskId) return;
-      fetch(`/api/tasks/transcript?task_id=${encodeURIComponent(activeModalTaskId)}`)
+      apiFetch(`/api/tasks/transcript?task_id=${encodeURIComponent(activeModalTaskId)}`)
         .then(r => r.json())
         .then(data => {
           if (data.status === 'error') {
@@ -3358,9 +4546,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
                 <span>${icon}</span>
                 <span class="font-bold text-slate-200">${escapeHtml(act.title || 'Hoạt động')}</span>
                 ${typeBadge}
-                <span class="font-mono text-[10px] text-slate-500">Step #${act.step}</span>
+                <span class="font-mono text-[10px] text-slate-500">Step #${escapeHtml(act.step ?? '')}</span>
               </div>
-              <span class="font-mono text-[10px] text-slate-500">${formatTime(act.time)}</span>
+              <span class="font-mono text-[10px] text-slate-500">${escapeHtml(formatTime(act.time))}</span>
             </div>
             <div class="font-mono text-[11px] text-slate-300 bg-slate-950/70 p-2 rounded-lg border border-slate-800/80 whitespace-pre-wrap break-all select-all">${escapeHtml(act.detail || '')}</div>
           </div>
@@ -3508,7 +4696,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     function refreshDesktopStatus(driverOverride) {
       const driver = driverOverride || document.getElementById('desktop-driver')?.value || 'auto';
-      return fetch(`/api/desktop/status?driver=${encodeURIComponent(driver)}`)
+      return apiFetch(`/api/desktop/status?driver=${encodeURIComponent(driver)}`)
         .then(r => {
           if (!r.ok) throw new Error('Desktop status unavailable');
           return r.json();
@@ -3536,7 +4724,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     function refreshDesktopJobs() {
-      return fetch('/api/desktop/jobs?limit=50')
+      return apiFetch('/api/desktop/jobs?limit=50')
         .then(r => {
           if (!r.ok) throw new Error('Desktop jobs unavailable');
           return r.json();
@@ -3735,7 +4923,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         feedback.classList.remove('hidden');
       }
 
-      fetch('/api/desktop/dispatch', {
+      apiFetch('/api/desktop/dispatch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -3773,7 +4961,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     function cancelDesktopJob(jobId) {
       if (!jobId) return;
-      fetch('/api/desktop/cancel', {
+      apiFetch('/api/desktop/cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job_id: jobId })
@@ -3786,16 +4974,511 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       .catch(err => alert('Failed to cancel desktop job: ' + err));
     }
 
+    // ---------------------------------------------------------------------------
+    // OpenCode Go CLI Worker Control Center Logic
+    // ---------------------------------------------------------------------------
+    let opencodePollTimer = null;
+
+    function getOpencodeJobStatusBadge(status) {
+      switch ((status || '').toLowerCase()) {
+        case 'completed':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">COMPLETED</span>';
+        case 'running':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse">RUNNING</span>';
+        case 'queued':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">QUEUED</span>';
+        case 'cancelled':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600">CANCELLED</span>';
+        case 'timed_out':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">TIMED OUT</span>';
+        case 'rejected_secrets':
+          return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">SECRET BLOCKED</span>';
+        case 'failed':
+        default:
+          return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">${escapeHtml((status || 'FAILED').toUpperCase())}</span>`;
+      }
+    }
+
+    function updateOpencodeStatusPill(statusPayload) {
+      const pill = document.getElementById('opencode-status-pill');
+      const dot = document.getElementById('opencode-pill-dot');
+      const label = document.getElementById('opencode-pill-label');
+      const modalBadge = document.getElementById('opencode-modal-version-badge');
+      if (!pill || !dot || !label) return;
+
+      const full = statusPayload || {};
+      const oc = full.opencode ? full.opencode : full;
+      if (!oc || (oc.ready === undefined && oc.available === undefined)) {
+        return;
+      }
+      const maxConc = Math.max(1, Number(oc.max_concurrency ?? full.max_concurrency ?? 4) || 4);
+      const activeCount = Number(oc.active_count ?? (full.active_job ? 1 : 0)) || 0;
+      const qDepth = Number(full.queue_depth ?? oc.queue_depth ?? state.opencodeSummary?.jobs_queued ?? 0) || 0;
+      const isReady = oc.ready !== undefined ? Boolean(oc.ready && oc.available !== false) : Boolean(oc.available);
+      const isSaturated = Boolean(oc.pool_busy || oc.lock_busy || activeCount >= maxConc || qDepth >= maxConc);
+
+      if (isReady && (activeCount > 0 || qDepth > 0 || isSaturated)) {
+        dot.className = 'h-2 w-2 rounded-full bg-amber-300 pulse-slow';
+        label.textContent = isSaturated
+          ? `⚙️ OpenCode Pool ${activeCount}/${maxConc} Full (${qDepth} queued)`
+          : `⚙️ OpenCode ${activeCount}/${maxConc} Active${qDepth > 0 ? ` (${qDepth} queued)` : ''}`;
+        pill.className = 'px-3 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 border border-amber-400/50 text-xs font-semibold flex items-center space-x-2 transition shadow-sm';
+      } else if (isReady) {
+        const share = full.opencode_share || {};
+        const pct = Math.round((share.current_share || 0) * 100);
+        const targetPct = Math.round((share.target_share ?? 0.45) * 100);
+        dot.className = 'h-2 w-2 rounded-full bg-amber-300';
+        label.textContent = `⚙️ OpenCode Go Ready (${activeCount}/${maxConc} Slots) · ${pct}%/${targetPct}%`;
+        pill.className = 'px-3 py-1.5 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-200 border border-amber-500/40 text-xs font-semibold flex items-center space-x-2 transition shadow-sm shadow-amber-500/10';
+      } else {
+        dot.className = 'h-2 w-2 rounded-full bg-rose-400';
+        label.textContent = 'OpenCode CLI Offline';
+        pill.className = 'px-3 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 text-rose-200 border border-rose-500/40 text-xs font-semibold flex items-center space-x-2 transition shadow-sm';
+      }
+      if (modalBadge) {
+        modalBadge.textContent = `${oc.binary ? 'CLI OK' : 'CLI missing'}${oc.version ? ' v' + oc.version : ''} · ${activeCount}/${maxConc} Slots`;
+      }
+    }
+
+    function renderOpencodeStatusBanner(data) {
+      const banner = document.getElementById('opencode-status-banner');
+      if (!banner) return;
+      if (!data || !data.opencode) {
+        banner.className = 'p-4 rounded-xl border border-rose-500/40 bg-rose-950/20 space-y-2';
+        banner.innerHTML = '<div class="text-rose-300 font-semibold">OpenCode Worker API unavailable (/api/opencode/status). Ensure server is running and opencode_worker.py is installed.</div>';
+        return;
+      }
+      const oc = data.opencode || {};
+      const share = data.opencode_share || {};
+      const metrics = data.metrics || {};
+      const allow = data.allowance || oc.allowance || {};
+      const allowTotals = data.allowance_totals || oc.allowance_totals || {};
+      const plan = String(data.plan || allowTotals.plan || state.opencodePlan || 'go');
+      const quotaThreshold = Number(data.quota_threshold ?? 0.90) || 0.90;
+      const spendByModel = data.monthly_spend_by_model || {};
+      const quotaStatus = data.quota_status || {};
+
+      let allowTotal = 0;
+      let allowModels = 0;
+      if (allowTotals && allowTotals.total_monthly_usd !== undefined) {
+        allowTotal = Number(allowTotals.total_monthly_usd || 0);
+        allowModels = Number(allowTotals.model_count || 0);
+      } else if (allow && typeof allow === 'object') {
+        if (allow.total_monthly_usd !== undefined) {
+          allowTotal = Number(allow.total_monthly_usd || 0);
+          allowModels = Number(allow.model_count || 0);
+        } else {
+          Object.values(allow).forEach(v => {
+            if (v && typeof v === 'object') {
+              const mAllow = (v.go_monthly_usage && v.go_monthly_usage[plan] !== undefined)
+                ? Number(v.go_monthly_usage[plan] || 0)
+                : Number(v.go_allowance_usd || 0);
+              if (mAllow > 0) {
+                allowTotal += mAllow;
+                allowModels += 1;
+              }
+            }
+          });
+        }
+      }
+
+      const maxConc = Math.max(1, Number(oc.max_concurrency ?? 4) || 4);
+      const activeCount = Number(oc.active_count ?? (data.active_job ? 1 : 0)) || 0;
+      const availSlots = Number(oc.available_slots ?? Math.max(0, maxConc - activeCount));
+      const qDepth = Number(data.queue_depth ?? oc.queue_depth ?? metrics.jobs_queued ?? 0);
+      const poolBusy = Boolean(oc.pool_busy || oc.lock_busy || activeCount >= maxConc);
+      const activeJobIds = Array.isArray(oc.active_job_ids) && oc.active_job_ids.length > 0
+        ? oc.active_job_ids.join(', ')
+        : (data.active_job?.job_id || 'none');
+      const discoveredCount = Number(oc.discovered_models_count ?? (Array.isArray(oc.discovered_models) ? oc.discovered_models.length : 0));
+
+      const isReady = oc.ready !== undefined ? Boolean(oc.ready && oc.available !== false) : Boolean(oc.available);
+      const borderStyle = isReady ? 'border-amber-500/40 bg-amber-950/20' : 'border-rose-500/40 bg-rose-950/20';
+      banner.className = `p-4 rounded-xl border ${borderStyle} space-y-3`;
+
+      let totalMonthlySpent = 0;
+      const quotaEntries = [];
+      const seenQuotaKeys = new Set();
+      Object.entries(quotaStatus).forEach(([mId, qInfo]) => {
+        if (!qInfo || typeof qInfo !== 'object') return;
+        seenQuotaKeys.add(mId);
+        const spent = Number(qInfo.spent_usd ?? spendByModel[mId] ?? 0) || 0;
+        const mAllow = Number(qInfo.allowance_usd ?? 0) || 0;
+        totalMonthlySpent += spent;
+        const util = mAllow > 0 ? (qInfo.utilization !== undefined ? Number(qInfo.utilization) : spent / mAllow) : 0;
+        quotaEntries.push({
+          model: mId,
+          spent,
+          allowance: mAllow,
+          utilization: util,
+          approaching: Boolean(qInfo.approaching || util >= quotaThreshold),
+          exhausted: Boolean(qInfo.exhausted || util >= 1.0),
+          peakActive: Boolean(qInfo.peak_active || Number(qInfo.pricing_multiplier || 1) > 1)
+        });
+      });
+      if (quotaEntries.length === 0 && allow && typeof allow === 'object') {
+        Object.entries(allow).forEach(([mId, v]) => {
+          if (!v || typeof v !== 'object' || seenQuotaKeys.has(mId)) return;
+          const mAllow = Number((v.go_monthly_usage && v.go_monthly_usage[plan] !== undefined) ? v.go_monthly_usage[plan] : (v.go_allowance_usd || 0)) || 0;
+          const spent = Number(spendByModel[mId] ?? 0) || 0;
+          totalMonthlySpent += spent;
+          const util = mAllow > 0 ? spent / mAllow : 0;
+          quotaEntries.push({
+            model: mId,
+            spent,
+            allowance: mAllow,
+            utilization: util,
+            approaching: util >= quotaThreshold,
+            exhausted: util >= 1.0,
+            peakActive: Boolean(MODEL_SPECS[mId]?.peakDs && isDeepseekPeakUtc())
+          });
+        });
+      }
+
+      const overallPct = allowTotal > 0 ? Math.min(100, (totalMonthlySpent / allowTotal) * 100) : 0;
+      const overallBarColor = overallPct >= quotaThreshold * 100 ? 'bg-rose-500' : (overallPct >= 65 ? 'bg-amber-400' : 'bg-emerald-400');
+
+      quotaEntries.sort((a, b) => (b.utilization - a.utilization) || (b.spent - a.spent));
+      const topQuotaRows = quotaEntries.slice(0, 6);
+      const quotaBarsHtml = topQuotaRows.length > 0 ? `
+        <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <span class="text-slate-300 font-semibold">Monthly Plan Quota (<span class="text-amber-300 uppercase">${escapeHtml(plan)}</span> &middot; rotate &ge;${Math.round(quotaThreshold * 100)}%)</span>
+            <span class="text-amber-200 font-bold">$${totalMonthlySpent.toFixed(2)} / $${allowTotal.toFixed(2)} (${overallPct.toFixed(1)}%)</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+            <div class="${overallBarColor} h-full transition-all duration-300" style="width: ${overallPct.toFixed(1)}%;"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+            ${topQuotaRows.map(q => {
+              const pct = q.allowance > 0 ? Math.min(100, q.utilization * 100) : 0;
+              const barCls = q.exhausted ? 'bg-rose-500' : (q.approaching ? 'bg-amber-400' : 'bg-emerald-400');
+              const shortLabel = String(q.model || '').replace(/^opencode-go\\//i, '');
+              const peakBadge = q.peakActive ? '<span class="px-1 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[9px]">2x</span>' : '';
+              return `
+                <div class="bg-slate-900/70 border border-slate-800/90 rounded-lg px-2 py-1.5 text-[10px] font-mono space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-slate-200 font-semibold truncate flex items-center gap-1">${escapeHtml(shortLabel)} ${peakBadge}</span>
+                    <span class="${q.exhausted ? 'text-rose-300' : (q.approaching ? 'text-amber-300' : 'text-slate-400')}">$${q.spent.toFixed(2)}/$${q.allowance.toFixed(0)}</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden">
+                    <div class="${barCls} h-full" style="width: ${pct.toFixed(1)}%;"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const warningsHtml = (oc.warnings || []).length > 0
+        ? `<div class="text-[11px] text-amber-300 space-y-1 pt-1 border-t border-slate-800/70">${oc.warnings.map(w => `<div>⚠️ ${escapeHtml(w)}</div>`).join('')}</div>`
+        : '';
+      const remediationHtml = (oc.remediation_steps || []).length > 0
+        ? `<div class="text-[11px] text-slate-300 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1"><div class="font-bold text-amber-300">Remediation Steps:</div>${oc.remediation_steps.map(st => `<div>&bull; ${escapeHtml(st)}</div>`).join('')}</div>`
+        : '';
+      const curPct = Math.round(Number(share.current_share || 0) * 100);
+      const tgtPct = Math.round(Number(share.target_share ?? 0.45) * 100);
+      banner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center space-x-2 flex-wrap gap-y-1">
+            <span class="text-base">⚙️</span>
+            <span class="font-bold text-white text-xs">OpenCode Go CLI &middot; <span class="font-mono text-amber-300">${escapeHtml(oc.binary || 'binary not found')}</span></span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isReady ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">${isReady ? 'READY' : 'NOT READY'}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">${oc.version ? 'v' + escapeHtml(oc.version) : 'version n/a'}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${poolBusy ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">Slots: ${activeCount}/${maxConc} (${availSlots} free) | Queue: ${qDepth}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-200 border border-amber-500/30">Plan: ${escapeHtml(plan)}</span>
+          </div>
+          <div class="text-[11px] font-mono text-amber-300 font-bold">
+            Channel Spend: ${formatMoneyUSD(metrics.cost_usd || 0)} (~${formatMoneyVND(metrics.cost_vnd || 0)})
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-300 font-mono bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+          <div><span class="text-slate-500">Share:</span> ${curPct}% current / ${tgtPct}% target (${Number(share.opencode_tasks || 0)}/${Number(share.eligible_tasks || 0)} tasks)</div>
+          <div><span class="text-slate-500">Go Allowance:</span> $${allowTotal.toFixed(2)}/mo across ${allowModels} models</div>
+          <div><span class="text-slate-500">Jobs:</span> total=${Number(metrics.jobs_total || 0)} ok=${Number(metrics.jobs_completed || 0)} fail=${Number(metrics.jobs_failed || 0)} | disc=${discoveredCount}</div>
+          <div class="sm:col-span-3 truncate"><span class="text-slate-500">Workspace Root:</span> ${escapeHtml(data.workspace_root || 'none')} &middot; <span class="text-slate-500">Active Jobs:</span> ${escapeHtml(activeJobIds)}</div>
+        </div>
+        ${quotaBarsHtml}
+        ${warningsHtml}
+        ${remediationHtml}
+      `;
+    }
+
+    function refreshOpencodeStatus() {
+      return apiFetch('/api/opencode/status')
+        .then(r => {
+          if (!r.ok) throw new Error('OpenCode status unavailable');
+          return r.json();
+        })
+        .then(data => {
+          if (data && data.opencode) {
+            state.opencodeStatus = { ...data.opencode, opencode_share: data.opencode_share };
+            if (data.plan || data.allowance_totals?.plan) {
+              state.opencodePlan = String(data.plan || data.allowance_totals.plan);
+            }
+            if (data.quota_status) {
+              state.opencodeQuotaStatus = data.quota_status;
+            }
+            if (Array.isArray(data.opencode.discovered_models) && data.opencode.discovered_models.length > 0) {
+              const missing = data.opencode.discovered_models.filter(id => id && !state.opencodeModelsCatalog?.[id]);
+              if (missing.length > 0) {
+                hydrateOpencodeDropdowns({ discovered_opencode_models: data.opencode.discovered_models });
+              }
+            }
+            if (data.metrics) state.opencodeSummary = { ...state.opencodeSummary, ...data.metrics };
+            updateOpencodeStatusPill(data);
+            renderOpencodeStatusBanner(data);
+            if (currentTab === 'analytics') refreshModelAnalytics();
+          }
+        })
+        .catch(() => {
+          state.opencodeStatus = null;
+          updateOpencodeStatusPill({ opencode: { available: false, ready: false } });
+          renderOpencodeStatusBanner(null);
+        });
+    }
+
+    function refreshOpencodeJobs() {
+      return apiFetch('/api/opencode/jobs?limit=50')
+        .then(r => {
+          if (!r.ok) throw new Error('OpenCode jobs unavailable');
+          return r.json();
+        })
+        .then(data => {
+          if (data && Array.isArray(data.jobs)) {
+            state.opencodeJobs = data.jobs;
+            if (data.summary) {
+              state.opencodeSummary = { ...state.opencodeSummary, ...data.summary };
+            }
+            renderOpencodeJobsTable();
+          }
+        })
+        .catch(() => {});
+    }
+
+    function renderOpencodeJobsTable() {
+      const tbody = document.getElementById('opencode-jobs-tbody');
+      const countBadge = document.getElementById('opencode-jobs-count-badge');
+      const summaryEl = document.getElementById('opencode-jobs-summary');
+      const jobs = state.opencodeJobs || [];
+      const sum = state.opencodeSummary || {};
+      const ocStat = state.opencodeStatus || {};
+      const maxConc = Math.max(1, Number(ocStat.max_concurrency ?? 4) || 4);
+      const activeSlots = Number(ocStat.active_count ?? sum.jobs_running ?? sum.running ?? 0) || 0;
+      if (countBadge) countBadge.textContent = `${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}`;
+      if (summaryEl) {
+        summaryEl.textContent = `Slots: ${activeSlots}/${maxConc} | Queue: ${Number(sum.jobs_queued ?? sum.queued ?? 0)} | Running: ${Number(sum.jobs_running ?? sum.running ?? 0)} | Completed: ${Number(sum.jobs_completed ?? sum.completed ?? 0)} | Cost: ${formatMoneyUSD(sum.total_cost_usd ?? sum.cost_usd ?? 0)}`;
+      }
+      if (!tbody) return;
+      if (jobs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">No OpenCode CLI jobs recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = jobs.map(j => {
+        const canCancel = j.status === 'queued' || j.status === 'running';
+        const artifactHtml = j.artifact_path
+          ? `<div class="font-mono text-[10px] text-amber-300 truncate max-w-md" title="${escapeHtml(j.artifact_path)}">📄 ${escapeHtml(j.artifact_path)}</div>`
+          : '';
+        const excerptHtml = j.summary_excerpt
+          ? `<div class="text-[11px] text-slate-300 mt-0.5 line-clamp-2 whitespace-pre-wrap">${escapeHtml(j.summary_excerpt)}</div>`
+          : (j.prompt_preview ? `<div class="text-[11px] text-slate-500 mt-0.5 truncate max-w-md">${escapeHtml(j.prompt_preview)}</div>` : '');
+        const errorHtml = j.error_message
+          ? `<div class="text-[10px] font-mono text-rose-300 mt-0.5">❌ ${escapeHtml(j.error_message)}</div>`
+          : '';
+        const redactCount = j.redaction_count || 0;
+        const redactionNote = redactCount > 0
+          ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">🛡️ ${Number(redactCount)} redacted</span>`
+          : '';
+        const attemptCount = Number(j.attempt_count || 1);
+        const failoverBadge = (attemptCount > 1 || j.failover_from_model)
+          ? `<div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/15 text-amber-200 border border-amber-500/40" title="Automatic 1-shot runtime failover">🔁 Attempt ${attemptCount}${j.failover_from_model ? ` &larr; ${escapeHtml(String(j.failover_from_model).replace(/^opencode-go\\//i, ''))}` : ''}${j.failover_reason ? ` (${escapeHtml(j.failover_reason)})` : ''}</div>`
+          : '';
+        const cancelBtnHtml = canCancel
+          ? `<button type="button" data-cancel-opencode-job-id="${escapeHtml(j.job_id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold text-[10px] transition">Cancel</button>`
+          : `<span class="text-[10px] text-slate-500 font-mono">${j.duration_ms ? `${Number(j.duration_ms)}ms` : '-'}</span>`;
+        return `
+          <tr class="hover:bg-slate-900/60 transition align-top">
+            <td class="py-2.5 px-3 font-mono">
+              <div class="font-bold text-white">${escapeHtml(j.job_id)}</div>
+              ${j.task_id ? `<div class="text-[10px] text-indigo-300">${escapeHtml(j.task_id)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-1 mt-1">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30">⚙️ opencode_cli</span>
+                ${j.workspace_path ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700/80 truncate max-w-[130px]" title="${escapeHtml(j.workspace_path)}">📁 ${escapeHtml(getWorkspaceBasename(j.workspace_path))}</span>` : ''}
+              </div>
+            </td>
+            <td class="py-2.5 px-3 font-mono">
+              <div>${getModelBadge(j.model, j.reasoning_effort)}</div>
+              <div class="text-[10px] text-slate-400 mt-1">${escapeHtml(j.provider_model || '-')}</div>
+              ${failoverBadge}
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="flex flex-col items-start gap-1">
+                ${getOpencodeJobStatusBadge(j.status)}
+                ${redactionNote}
+              </div>
+            </td>
+            <td class="py-2.5 px-3 max-w-md">
+              ${artifactHtml}
+              ${excerptHtml}
+              ${errorHtml}
+            </td>
+            <td class="py-2.5 px-3 font-mono whitespace-nowrap">
+              <div class="text-amber-300 font-bold">${formatMoneyUSD(j.cost_usd || 0)}</div>
+              <div class="text-[10px] text-slate-400">${formatTokens(j.total_tokens || 0)} tok &middot; x${Number(j.pricing_multiplier || 1).toFixed(2)}</div>
+            </td>
+            <td class="py-2.5 px-3 text-center">${cancelBtnHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openOpencodeModal() {
+      const modal = document.getElementById('opencode-worker-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      if (!state.opencodeModelsFetched) refreshModelsCatalog();
+      refreshOpencodeStatus();
+      refreshOpencodeJobs();
+      if (opencodePollTimer) clearInterval(opencodePollTimer);
+      opencodePollTimer = setInterval(() => {
+        refreshOpencodeStatus();
+        refreshOpencodeJobs();
+      }, 3000);
+    }
+
+    function closeOpencodeModal() {
+      const modal = document.getElementById('opencode-worker-modal');
+      if (modal) modal.classList.add('hidden');
+      if (opencodePollTimer) {
+        clearInterval(opencodePollTimer);
+        opencodePollTimer = null;
+      }
+    }
+
+    function dispatchOpencodeJob() {
+      const promptEl = document.getElementById('opencode-prompt');
+      const modelEl = document.getElementById('opencode-model');
+      const effortEl = document.getElementById('opencode-reasoning-effort');
+      const wsEl = document.getElementById('opencode-dispatch-workspace');
+      const taskEl = document.getElementById('opencode-task-id');
+      const timeoutEl = document.getElementById('opencode-timeout');
+      const outputEl = document.getElementById('opencode-output-path');
+      const redactEl = document.getElementById('opencode-redact');
+      const strictEl = document.getElementById('opencode-strict-secrets');
+      const asyncEl = document.getElementById('opencode-async');
+      const btn = document.getElementById('opencode-dispatch-btn');
+      const feedback = document.getElementById('opencode-dispatch-feedback');
+
+      const prompt = (promptEl?.value || '').trim();
+      if (!prompt) {
+        if (feedback) {
+          feedback.className = 'p-3 rounded-lg border border-rose-500/40 bg-rose-950/30 text-rose-300 text-xs font-mono';
+          feedback.textContent = 'Please enter a non-empty prompt before dispatching.';
+          feedback.classList.remove('hidden');
+        }
+        return;
+      }
+      const payload = {
+        prompt: prompt,
+        model: modelEl?.value || 'opencode-go/deepseek-v4.1-flash',
+        timeout_sec: parseInt(timeoutEl?.value || '600', 10),
+        redact_secrets: Boolean(redactEl?.checked),
+        strict_secrets: Boolean(strictEl?.checked),
+        async_mode: Boolean(asyncEl?.checked)
+      };
+      if (effortEl?.value) payload.reasoning_effort = effortEl.value;
+      if ((taskEl?.value || '').trim()) payload.task_id = taskEl.value.trim();
+      if ((outputEl?.value || '').trim()) payload.output_path = outputEl.value.trim();
+      if ((wsEl?.value || '').trim()) payload.workspace_path = wsEl.value.trim();
+
+      if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); }
+      if (feedback) {
+        feedback.className = 'p-3 rounded-lg border border-amber-500/30 bg-amber-950/20 text-amber-200 text-xs font-mono';
+        feedback.textContent = 'Dispatching job to OpenCode Go CLI worker...';
+        feedback.classList.remove('hidden');
+      }
+
+      apiFetch('/api/opencode/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      .then(async res => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+      })
+      .then(data => {
+        const job = data.job || {};
+        if (feedback) {
+          const ok = job.status === 'completed' || job.status === 'queued' || data.status === 'queued' || data.status === 'ok';
+          feedback.className = ok
+            ? 'p-3 rounded-lg border border-emerald-500/40 bg-emerald-950/30 text-emerald-300 text-xs font-mono'
+            : 'p-3 rounded-lg border border-amber-500/40 bg-amber-950/30 text-amber-300 text-xs font-mono';
+          feedback.innerHTML = `Job <span class="font-bold">${escapeHtml(job.job_id || 'submitted')}</span> &rarr; status: <span class="font-bold">${escapeHtml(job.status || data.status || 'ok')}</span>${job.artifact_path ? ` | Artifact: ${escapeHtml(job.artifact_path)}` : ''}${job.error_message ? ` | ${escapeHtml(job.error_message)}` : ''}`;
+        }
+        refreshOpencodeStatus();
+        refreshOpencodeJobs();
+        if (currentTab === 'analytics') refreshModelAnalytics();
+      })
+      .catch(err => {
+        if (feedback) {
+          feedback.className = 'p-3 rounded-lg border border-rose-500/40 bg-rose-950/30 text-rose-300 text-xs font-mono';
+          feedback.textContent = `Dispatch failed: ${err.message || err}`;
+        }
+      })
+      .finally(() => {
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
+      });
+    }
+
+    function cancelOpencodeJob(jobId) {
+      if (!jobId) return;
+      apiFetch('/api/opencode/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: jobId })
+      })
+      .then(r => r.json())
+      .then(() => {
+        refreshOpencodeStatus();
+        refreshOpencodeJobs();
+      })
+      .catch(err => alert('Failed to cancel OpenCode job: ' + err));
+    }
+
     document.addEventListener('click', (e) => {
+      const killTaskBtn = e.target.closest('[data-kill-task-id]');
+      if (killTaskBtn) {
+        e.stopPropagation();
+        const taskId = killTaskBtn.getAttribute('data-kill-task-id');
+        if (taskId) killTask(taskId);
+        return;
+      }
+      const openTaskBtn = e.target.closest('[data-open-task-modal-id]');
+      if (openTaskBtn) {
+        const taskId = openTaskBtn.getAttribute('data-open-task-modal-id');
+        if (taskId) openAgentLiveModal(taskId);
+        return;
+      }
       const cancelBtn = e.target.closest('[data-cancel-job-id]');
       if (cancelBtn) {
         const jobId = cancelBtn.getAttribute('data-cancel-job-id');
         if (jobId) cancelDesktopJob(jobId);
       }
+      const cancelOcBtn = e.target.closest('[data-cancel-opencode-job-id]');
+      if (cancelOcBtn) {
+        const jobId = cancelOcBtn.getAttribute('data-cancel-opencode-job-id');
+        if (jobId) cancelOpencodeJob(jobId);
+      }
     });
 
     document.getElementById('router-desktop-available')?.addEventListener('change', () => {
       state.routerDesktopTouched = true;
+    });
+    document.getElementById('router-opencode-available')?.addEventListener('change', () => {
+      state.routerOpencodeTouched = true;
     });
 
     document.addEventListener('keydown', (e) => {
@@ -3803,6 +5486,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         closeAgentLiveModal();
         closeRouterModal();
         closeDesktopModal();
+        closeOpencodeModal();
       }
     });
 
@@ -3812,12 +5496,25 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
     });
 
+    document.getElementById('opencode-model')?.addEventListener('change', (e) => {
+      const effEl = document.getElementById('opencode-reasoning-effort');
+      if (!effEl) return;
+      const spec = getEffectiveModelSpec(e.target.value);
+      const efforts = Array.isArray(spec.efforts) ? spec.efforts : [];
+      if (efforts.length === 0 || (effEl.value && !efforts.includes(effEl.value))) {
+        effEl.value = '';
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       initPipeline();
       connectSSE();
       updateDesktopShareBadge();
+      refreshModelsCatalog();
       refreshDesktopStatus();
       refreshDesktopJobs();
+      refreshOpencodeStatus();
+      refreshOpencodeJobs();
     });
   </script>
 </body>

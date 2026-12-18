@@ -45,12 +45,14 @@ Write-Host "[3/5] Installing Global Antigravity Skills & Workflows..." -Foregrou
 $userHome = $env:USERPROFILE
 $globalConfig = Join-Path $userHome ".gemini\config"
 $globalCommands = Join-Path $userHome ".gemini\commands"
+$globalTools = Join-Path $userHome ".gemini\tools\orchestrator"
 $scriptRoot = $PSScriptRoot
 
 New-Item -ItemType Directory -Force -Path (Join-Path $globalConfig "workflows") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $globalConfig "global_workflows") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $globalConfig "skills") | Out-Null
 New-Item -ItemType Directory -Force -Path $globalCommands | Out-Null
+New-Item -ItemType Directory -Force -Path $globalTools | Out-Null
 
 # Copy all skills from packages/skills
 Get-ChildItem -Directory -Path "$scriptRoot\packages\skills" | ForEach-Object {
@@ -66,6 +68,21 @@ Get-ChildItem -Path "$scriptRoot\packages\workflows\*.md" | ForEach-Object {
     Copy-Item -Path $_.FullName -Destination "$globalConfig\global_workflows\" -Force
 }
 Copy-Item -Path "$scriptRoot\packages\commands\orchestrator.toml" -Destination "$globalCommands\orchestrator.toml" -Force
+
+# Copy Orchestrator Python modules (models, router, desktop_worker, opencode_worker, dashboard, server, client) into global tools
+Copy-Item -Path "$scriptRoot\packages\orchestrator\*.py" -Destination "$globalTools\" -Force
+Write-Host "    -> Installed Orchestrator Modules into: $globalTools" -ForegroundColor Green
+
+# Verify module imports against the installed footprint only: 3 AGY models (MODEL_REGISTRY) + 18 OpenCode models (OPENCODE_MODELS)
+$savedPythonPath = $env:PYTHONPATH
+$env:PYTHONPATH = $globalTools
+python -c "import models, router, desktop_worker, opencode_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 3 and 'gemini-4-argon' not in models.MODEL_REGISTRY and len(models.OPENCODE_MODELS) == 18"
+$verifyExitCode = $LASTEXITCODE
+$env:PYTHONPATH = $savedPythonPath
+if ($verifyExitCode -ne 0) {
+    Write-Error "Failed to verify orchestrator, desktop_worker & opencode_worker module imports (3 AGY models + 18 OpenCode models) in $globalTools."
+    exit 1
+}
 Write-Host "[OK] Global configurations installed." -ForegroundColor Green
 
 # 4. Optional: Project Workspace Installation
@@ -80,6 +97,8 @@ if ($TargetDir -ne "") {
     New-Item -ItemType Directory -Force -Path "$dest\docs\specs" | Out-Null
     New-Item -ItemType Directory -Force -Path "$dest\docs\plans" | Out-Null
     New-Item -ItemType Directory -Force -Path "$dest\docs\reports" | Out-Null
+    New-Item -ItemType Directory -Force -Path "$dest\docs\reports\desktop_worker" | Out-Null
+    New-Item -ItemType Directory -Force -Path "$dest\docs\reports\opencode_worker" | Out-Null
     New-Item -ItemType Directory -Force -Path "$dest\docs\reviews" | Out-Null
     New-Item -ItemType Directory -Force -Path "$dest\docs\security" | Out-Null
 
@@ -91,6 +110,7 @@ if ($TargetDir -ne "") {
     Copy-Item -Path "$scriptRoot\packages\workflows\*.md" -Destination "$dest\.agents\workflows\" -Force
     Copy-Item -Path "$scriptRoot\packages\commands\orchestrator.toml" -Destination "$dest\.gemini\commands\" -Force
     Copy-Item -Path "$scriptRoot\packages\orchestrator\*.py" -Destination "$dest\tools\orchestrator\" -Force
+    Write-Host "    -> Installed Orchestrator Modules into: $dest\tools\orchestrator" -ForegroundColor Green
     Write-Host "[OK] Workspace initialized at $dest with $skillCount skills" -ForegroundColor Green
 }
 
@@ -98,7 +118,20 @@ if ($TargetDir -ne "") {
 Write-Host ""
 Write-Host "[5/5] Running Self-Test Verification Suite..." -ForegroundColor Yellow
 $env:PYTHONPATH = "$scriptRoot\packages;$scriptRoot\packages\orchestrator;$env:PYTHONPATH"
-python "$scriptRoot\tests\test_orchestrator.py"
+# Core orchestrator & OpenCode suites: every module must pass (exit code 0).
+foreach ($testFile in @("test_orchestrator.py", "test_opencode_integration.py")) {
+    if (-not (Test-Path (Join-Path "$scriptRoot\tests" $testFile))) {
+        Write-Host "    -> Skipped self-test ${testFile} (not present in this checkout)" -ForegroundColor Yellow
+        continue
+    }
+    Write-Host "    -> Running self-test: $testFile" -ForegroundColor Yellow
+    python -m unittest discover -s "$scriptRoot\tests" -p $testFile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Self-test ${testFile} failed. Fix the failing orchestrator/OpenCode tests before relying on this installation."
+        exit 1
+    }
+}
+Write-Host "[OK] Self-test verification suites passed." -ForegroundColor Green
 
 Write-Host ""
 Write-Host "================================================================" -ForegroundColor Green

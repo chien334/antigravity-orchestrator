@@ -143,7 +143,7 @@ class TestModelCatalogAndPricing(unittest.TestCase):
 
     def test_reasoning_effort_validation(self):
         """Verify VALID_REASONING_EFFORTS and validate_reasoning_effort logic."""
-        self.assertEqual(VALID_REASONING_EFFORTS, {"low", "medium", "high", "xhigh"})
+        self.assertEqual(VALID_REASONING_EFFORTS, {"none", "minimal", "low", "medium", "high", "xhigh", "max"})
 
         # Gemini 4 Carbon supports low, medium, high
         for effort in ["low", "medium", "high", "LOW", "High"]:
@@ -166,18 +166,24 @@ class TestModelCatalogAndPricing(unittest.TestCase):
             self.assertFalse(valid)
             self.assertIsNone(norm)
 
-        # Gemini 3.8 Flash supports low, medium, high (and rejects xhigh)
-        for effort in ["low", "medium", "high"]:
-            valid, norm = validate_reasoning_effort("gemini-3.8-flash", effort)
-            self.assertTrue(valid)
-            self.assertEqual(norm, effort)
-        valid_x, norm_x = validate_reasoning_effort("gemini-3.8-flash", "xhigh")
-        self.assertFalse(valid_x)
-        self.assertIsNone(norm_x)
+        # OpenCode Go hy4-flash supports only none/high; all other effort values are rejected
+        valid, norm = validate_reasoning_effort("opencode-go/hy4-flash", "none")
+        self.assertTrue(valid)
+        self.assertEqual(norm, "none")
+        valid, norm = validate_reasoning_effort("opencode-go/hy4-flash", "high")
+        self.assertTrue(valid)
+        self.assertEqual(norm, "high")
+        for effort in ["minimal", "low", "medium", "xhigh", "max"]:
+            valid, norm = validate_reasoning_effort("opencode-go/hy4-flash", effort)
+            self.assertFalse(valid)
+            self.assertIsNone(norm)
 
-        # Deprecated Gemini 3.8 Flash-Lite does not support reasoning efforts
-        for effort in ["low", "medium", "high"]:
-            valid, norm = validate_reasoning_effort("gemini-3.8-flash-lite", effort)
+        # OpenCode Go glm-5.3 / kimi-k3.1-pro support low/high/max but not none/medium/xhigh
+        valid, norm = validate_reasoning_effort("opencode-go/glm-5.3", "max")
+        self.assertTrue(valid)
+        self.assertEqual(norm, "max")
+        for effort in ["none", "medium", "xhigh"]:
+            valid, norm = validate_reasoning_effort("opencode-go/glm-5.3", effort)
             self.assertFalse(valid)
             self.assertIsNone(norm)
 
@@ -256,7 +262,7 @@ class TestLegacySQLiteMigration(unittest.TestCase):
                 conv_id, depends_on, parallel_group, input_tokens, output_tokens, cache_tokens,
                 total_tokens, created_at, updated_at
             ) VALUES (
-                'LEGACY-02', 'builder', 'gemini-3.8-flash', 'medium', 'running', 60,
+                'LEGACY-02', 'builder', 'legacy-unknown-model-v0', 'medium', 'running', 60,
                 'Legacy Frontend Build', 'In progress', 'conv-legacy-02',
                 '["LEGACY-01"]', 'BUILD-PARALLEL', 3000, 800, 10000, 13800, '2026-11-10T11:05:00Z', '2026-11-10T11:30:00Z'
             )
@@ -310,7 +316,7 @@ class TestLegacySQLiteMigration(unittest.TestCase):
         t2 = tasks_map["LEGACY-02"]
         self.assertEqual(t2["task_id"], "LEGACY-02")
         self.assertEqual(t2["agent_type"], "builder")
-        self.assertEqual(t2["model"], "gemini-3.8-flash")
+        self.assertEqual(t2["model"], "legacy-unknown-model-v0")
         self.assertEqual(t2["status"], "running")
         self.assertEqual(t2["depends_on"], ["LEGACY-01"])
         self.assertIsNone(t2["reasoning_effort"])
@@ -412,8 +418,11 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("application/json", content_type)
         self.assertEqual(data["status"], "ok")
-        self.assertEqual(len(data["models"]), 5)
+        self.assertEqual(len(data["models"]), 3)
         self.assertNotIn("gemini-4-argon", data["models"])
+        self.assertEqual(len(data.get("opencode_models", {})), 18)
+        self.assertEqual(data.get("opencode_default_model"), "opencode-go/deepseek-v4.1-flash")
+        self.assertIn("opencode_allowance", data)
         self.assertIn("gemini-4-carbon", data["models"])
         carbon = data["models"]["gemini-4-carbon"]
         self.assertEqual(carbon["canonical_name"], "gemini-4-carbon")
@@ -478,7 +487,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         p2 = {
             "task_id": "TASK-INV-EFFORT",
             "agent_type": "builder",
-            "model": "gemini-3.8-flash",
+            "model": "gemini-4-hydrogen",
             "reasoning_effort": "super_saiyan",
             "status": "pending",
         }
@@ -487,12 +496,13 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
 
     def test_post_router_recommend_endpoint_tiers(self):
         """POST /api/router/recommend verifies all 4 complexity tiers, security escalation, and budget modes."""
-        # 1. Critical / Security impact -> Carbon high
+        # 1. Critical / Security impact -> Carbon high (OpenCode disabled for pure-API determinism)
         status, _, d1 = self._post("/api/router/recommend", {
             "agent_type": "security-auditor",
             "complexity": "critical",
             "has_security_impact": True,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         self.assertEqual(d1["status"], "ok")
@@ -507,6 +517,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
             "complexity": "medium",
             "scope": "Fix critical CVE vulnerability in auth module",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(d1_kw["recommendation"]["model"], "gemini-4-carbon")
 
@@ -516,6 +527,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
             "complexity": "high",
             "budget_mode": "quality_first",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         rec2_qf = d2_qf["recommendation"]
@@ -528,6 +540,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
             "complexity": "high",
             "budget_mode": "balanced",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         rec2_bal = d2_bal["recommendation"]
@@ -540,6 +553,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
             "agent_type": "builder",
             "complexity": "medium",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         rec3 = d3["recommendation"]
@@ -547,30 +561,32 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertEqual(rec3["reasoning_effort"], "high")
         self.assertEqual(rec3["tier"], "high_throughput")
 
-        # In cost_saving mode, Builder routes to Flash None (cost_efficient)
+        # In cost_saving mode (OpenCode disabled), Builder falls back to Hydrogen medium
         status, _, d3_cost = self._post("/api/router/recommend", {
             "agent_type": "builder",
             "complexity": "medium",
             "budget_mode": "cost_saving",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         rec3_cost = d3_cost["recommendation"]
-        self.assertEqual(rec3_cost["model"], "gemini-3.8-flash")
-        self.assertIsNone(rec3_cost["reasoning_effort"])
-        self.assertEqual(rec3_cost["tier"], "cost_efficient")
+        self.assertEqual(rec3_cost["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec3_cost["reasoning_effort"], "medium")
+        self.assertEqual(rec3_cost["tier"], "high_throughput")
 
-        # 4. Low complexity / Simplifier -> Gemini 3.8 Flash (cost_efficient)
+        # 4. Low complexity / Simplifier -> Hydrogen low (cheapest AGY fallback when OpenCode disabled)
         status, _, d4 = self._post("/api/router/recommend", {
             "agent_type": "code-simplifier",
             "complexity": "low",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         rec4 = d4["recommendation"]
-        self.assertEqual(rec4["model"], "gemini-3.8-flash")
-        self.assertIsNone(rec4["reasoning_effort"])
-        self.assertEqual(rec4["tier"], "cost_efficient")
+        self.assertEqual(rec4["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec4["reasoning_effort"], "low")
+        self.assertEqual(rec4["tier"], "high_throughput")
 
     def test_dag_ready_queue_and_fan_out(self):
         """GET /api/dag/ready correctly computes ready queue, blocked tasks, and parallel Fan-Out groups."""
@@ -655,7 +671,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self._post("/api/tasks", {
             "task_id": "TASK-F1",
-            "model": "gemini-3.8-flash",
+            "model": "gemini-4-hydrogen",
             "status": "completed",
             "input_tokens": 100000,
             "output_tokens": 20000,
@@ -682,8 +698,8 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertGreater(neon["cost_usd"], 0.0)
         self.assertGreater(neon["cost_vnd"], 0)
 
-        flash = models["gemini-3.8-flash"]
-        self.assertEqual(flash["task_count"], 1)
+        hydrogen = models["gemini-4-hydrogen"]
+        self.assertEqual(hydrogen["task_count"], 1)
 
         summary = data["summary"]
         self.assertGreater(summary["total_spend_usd"], 0.0)
@@ -847,18 +863,28 @@ class TestCarbonSDKAndCLI(unittest.TestCase):
         self.assertEqual(res["task"]["reasoning_effort"], "high")
 
         # 3. recommend_model() and alias recommend() (explicitly pure-API for cross-env determinism)
-        rec1 = client.recommend_model(agent_type="security-auditor", complexity="critical", desktop_available=False)
+        rec1 = client.recommend_model(
+            agent_type="security-auditor", complexity="critical",
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec1["status"], "ok")
         self.assertEqual(rec1["recommendation"]["model"], "gemini-4-carbon")
         self.assertEqual(rec1["recommendation"]["reasoning_effort"], "high")
 
-        rec2 = client.recommend(agent_type="builder", complexity="medium", desktop_available=False)
+        rec2 = client.recommend(
+            agent_type="builder", complexity="medium",
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec2["status"], "ok")
         self.assertEqual(rec2["recommendation"]["model"], "gemini-4-hydrogen")
 
-        rec2_cost = client.recommend(agent_type="builder", complexity="medium", budget_mode="cost_saving", desktop_available=False)
+        rec2_cost = client.recommend(
+            agent_type="builder", complexity="medium", budget_mode="cost_saving",
+            desktop_available=False, opencode_available=False,
+        )
         self.assertEqual(rec2_cost["status"], "ok")
-        self.assertEqual(rec2_cost["recommendation"]["model"], "gemini-3.8-flash")
+        self.assertEqual(rec2_cost["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec2_cost["recommendation"]["reasoning_effort"], "medium")
 
         # 4. next_ready() and alias get_ready_tasks()
         ready = client.next_ready()

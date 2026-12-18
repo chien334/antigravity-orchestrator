@@ -5,7 +5,7 @@ Validates:
 1. Neon Catalog, Pricing & Alias Normalization ($3.00/$15.00/$0.15, 95% cache savings,
    USD/VND math, 'neon'/'neco'/'gemini-pro-orchestrator-neon' aliases, suffix effort extraction)
 2. SWE-Optimized Smart Router Matrix (Rule 3 Neon SWE Brain & multi-file builders >=4 files,
-   Rule 4 Hydrogen bounded workers <=3 files, Rule 5 retiring 3.8-flash-lite to 3.8-flash)
+   Rule 4 Hydrogen bounded workers <=3 files, Rule 5 micro-tier Hydrogen fallback)
 3. 3-Stage SWE Circuit Breaker (retry 0/1 Hydrogen -> retry 2 Neon -> retry 3+ Carbon)
 4. Uncompromised Rule 1 Security Guardrail (Carbon high + fallback_model='gemini-4-neon')
 5. Live Ephemeral Server, Dashboard #f43f5e Badge Precedence & CLI Subprocess E2E
@@ -54,7 +54,7 @@ class TestNeonCatalogPricingAndAliases(unittest.TestCase):
 
     def test_neon_model_registration(self):
         """Verify gemini-4-neon registration in MODEL_REGISTRY with SWE Frontier metadata."""
-        self.assertEqual(len(MODEL_REGISTRY), 5)
+        self.assertEqual(len(MODEL_REGISTRY), 3)
         self.assertNotIn("gemini-4-argon", MODEL_REGISTRY)
         self.assertIn("gemini-4-neon", MODEL_REGISTRY)
 
@@ -228,9 +228,9 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             self.assertEqual(rec_qf["tier"], "swe_frontier")
 
             rec_cs = recommend_model(agent, complexity=comp, file_count=3, budget_mode="cost_saving")["recommendation"]
-            self.assertEqual(rec_cs["model"], "gemini-3.8-flash")
-            self.assertIsNone(rec_cs["reasoning_effort"])
-            self.assertEqual(rec_cs["tier"], "cost_efficient")
+            self.assertEqual(rec_cs["model"], "gemini-4-hydrogen")
+            self.assertEqual(rec_cs["reasoning_effort"], "low" if agent == "scout" else "medium")
+            self.assertEqual(rec_cs["tier"], "high_throughput")
 
     def test_rule3_budget_modes_quality_speed_cost(self):
         """Verify quality_first, speed_first, and cost_saving behavior on Rule 3 SWE Brain personas."""
@@ -265,13 +265,18 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
         self.assertEqual(rec_spec_cs["model"], "gemini-4-hydrogen")
         self.assertEqual(rec_spec_cs["reasoning_effort"], "xhigh")
 
-    def test_rule5_micro_tier_retires_flash_lite(self):
-        """Confirm code-simplifier, doc-generator & observability route to 3.8-flash and never 3.8-flash-lite."""
+    def test_rule5_micro_tier_falls_back_to_hydrogen_low(self):
+        """Confirm code-simplifier, doc-generator & observability route to Hydrogen low (or Neon high in quality_first) when OpenCode is unavailable."""
         for agent in ["code-simplifier", "doc-generator", "observability", "observability-and-instrumentation"]:
-            for mode in ["balanced", "cost_saving", "quality_first"]:
+            for mode in ["balanced", "cost_saving"]:
                 rec = recommend_model(agent, complexity="low", budget_mode=mode)["recommendation"]
-                self.assertEqual(rec["model"], "gemini-3.8-flash")
-                self.assertNotEqual(rec["model"], "gemini-3.8-flash-lite")
+                self.assertEqual(rec["model"], "gemini-4-hydrogen")
+                self.assertEqual(rec["reasoning_effort"], "low")
+                self.assertEqual(rec["tier"], "high_throughput")
+
+            rec_qf = recommend_model(agent, complexity="low", budget_mode="quality_first")["recommendation"]
+            self.assertEqual(rec_qf["model"], "gemini-4-neon")
+            self.assertEqual(rec_qf["reasoning_effort"], "high")
 
             rec_sf = recommend_model(agent, complexity="low", budget_mode="speed_first")["recommendation"]
             self.assertEqual(rec_sf["model"], "gemini-4-hydrogen")
@@ -398,8 +403,11 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         """Verify GET /api/models, POST /api/tasks normalization & costs, analytics, and audit export."""
         st, _, models_res = self._get("/api/models")
         self.assertEqual(st, 200)
-        self.assertEqual(len(models_res["models"]), 5)
+        self.assertEqual(len(models_res["models"]), 3)
         self.assertNotIn("gemini-4-argon", models_res["models"])
+        self.assertEqual(len(models_res.get("opencode_models", {})), 18)
+        self.assertEqual(models_res.get("opencode_default_model"), "opencode-go/deepseek-v4.1-flash")
+        self.assertIn("opencode_allowance", models_res)
         self.assertIn("gemini-4-neon", models_res["models"])
         neon_meta = models_res["models"]["gemini-4-neon"]
         self.assertEqual(neon_meta["rates"], {"in": 3.00, "out": 15.00, "cache": 0.15})
@@ -463,6 +471,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "agent_type": "task-planner",
             "complexity": "high",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_plan["recommendation"]["model"], "gemini-4-neon")
         self.assertEqual(r_plan["recommendation"]["reasoning_effort"], "medium")
@@ -473,6 +482,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "complexity": "medium",
             "file_count": 5,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_mf["recommendation"]["model"], "gemini-4-neon")
 
@@ -482,6 +492,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "complexity": "medium",
             "file_count": 2,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_bnd["recommendation"]["model"], "gemini-4-hydrogen")
 
@@ -490,6 +501,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "agent_type": "builder",
             "retry_count": 2,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_cb2["recommendation"]["model"], "gemini-4-neon")
         self.assertEqual(r_cb2["recommendation"]["circuit_breaker"]["stage"], 2)
@@ -498,6 +510,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "agent_type": "builder",
             "retry_count": 3,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_cb3["recommendation"]["model"], "gemini-4-carbon")
         self.assertEqual(r_cb3["recommendation"]["circuit_breaker"]["stage"], 3)
@@ -507,6 +520,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "agent_type": "builder",
             "scope": "auth owasp audit",
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(r_sec["recommendation"]["model"], "gemini-4-carbon")
         self.assertEqual(r_sec["recommendation"]["fallback_model"], "gemini-4-neon")
@@ -589,7 +603,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         proc_plan = subprocess.run(
             [
                 sys.executable, cli_path, "--url", self.base_url, "recommend",
-                "--agent", "task-planner", "--complexity", "high", "--no-desktop", "--json",
+                "--agent", "task-planner", "--complexity", "high", "--no-desktop", "--no-opencode", "--json",
             ],
             capture_output=True, text=True, check=True,
         )
@@ -599,7 +613,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         proc_mf = subprocess.run(
             [
                 sys.executable, cli_path, "--url", self.base_url, "recommend",
-                "--agent", "builder", "--complexity", "medium", "--files", "5", "--no-desktop", "--json",
+                "--agent", "builder", "--complexity", "medium", "--files", "5", "--no-desktop", "--no-opencode", "--json",
             ],
             capture_output=True, text=True, check=True,
         )
@@ -609,7 +623,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         proc_cb2 = subprocess.run(
             [
                 sys.executable, cli_path, "--url", self.base_url, "recommend",
-                "--agent", "builder", "--retry-count", "2", "--no-desktop", "--json",
+                "--agent", "builder", "--retry-count", "2", "--no-desktop", "--no-opencode", "--json",
             ],
             capture_output=True, text=True, check=True,
         )

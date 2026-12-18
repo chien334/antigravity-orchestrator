@@ -2649,8 +2649,8 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
     """4. External Worker Catalog, $0.00 Cost, Quota Saved Math & Hybrid Router Rule 1.5."""
 
     def test_external_workers_catalog_and_zero_api_cost(self):
-        """MODEL_REGISTRY preserves 5 API tiers (Argon retired into Neon); gemini-desktop-app lives in EXTERNAL_WORKERS with $0.00 cost."""
-        self.assertEqual(len(MODEL_REGISTRY), 5)
+        """MODEL_REGISTRY preserves 3 AGY API tiers (Argon retired into Neon); gemini-desktop-app lives in EXTERNAL_WORKERS with $0.00 cost."""
+        self.assertEqual(len(MODEL_REGISTRY), 3)
         self.assertNotIn("gemini-4-argon", MODEL_REGISTRY)
         self.assertIn("gemini-desktop-app", EXTERNAL_WORKERS)
         self.assertNotIn("gemini-desktop-app", MODEL_REGISTRY)
@@ -2891,7 +2891,8 @@ class TestDesktopServerRESTSSEAndDashboard(unittest.TestCase):
         st_m, _, models_data = self._request("GET", "/api/models")
         self.assertEqual(st_m, 200)
         self.assertIn("gemini-desktop-app", models_data["external_workers"])
-        self.assertEqual(len(models_data["models"]), 5)
+        self.assertEqual(len(models_data["models"]), 3)
+        self.assertEqual(len(models_data.get("opencode_models", {})), 18)
         self.assertNotIn("gemini-4-argon", models_data["models"])
 
         st_d, _, doc_data = self._request("GET", "/api/desktop/status?driver=mock")

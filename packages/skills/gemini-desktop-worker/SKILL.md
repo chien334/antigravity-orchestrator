@@ -1,13 +1,21 @@
 ---
 name: gemini-desktop-worker
-description: Cross-platform Gemini Desktop App Worker Bridge (macOS Gemini.app, Windows Gemini.exe/UIAutomation, Linux PWA, and Mock CI) for offloading heavy, read-only analytical workloads at $0.00 AGY API token spend with pre-flight SecretRedactor, Clipboard Save/Restore, Sentinel anti-truncation framing, and Context-Minimized artifact pointers.
+description: Cross-platform Gemini Desktop App Worker Bridge (macOS Gemini.app, Windows Gemini.exe/UIAutomation, Linux PWA, and Mock CI) for Channel A of Triple-Channel / Hybrid 45% OpenCode + AGY parallel orchestration — offloading heavy, read-only analytical workloads at $0.00 AGY API token spend with pre-flight SecretRedactor, Clipboard Save/Restore, Sentinel anti-truncation framing, and Context-Minimized artifact pointers.
 ---
 
 # Gemini Desktop Worker Skill
 
 ## 1. Overview & Purpose
 
-The **Gemini Desktop Worker** (`gemini-desktop-app` in `EXTERNAL_WORKERS`) enables Antigravity (`agy`) orchestrators and subagents to operate `gemini-desktop-app` as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) via the developer's locally authenticated **Google Gemini Desktop App**. Under the **Conditional 60% Peer Allocation Policy** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), when `desktop-doctor` / `GET /api/desktop/status` reports `ready == true` (macOS or Windows), `gemini-desktop-app` takes ~60% of total SWE workload (sequential heavy stages + at most 1 heavy builder per `parallel_group`) while the remaining ~40% executes concurrently on the AGY API fleet (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`). When `ready == false` (missing app or locked screen) or `--no-desktop` / `--api-only` is set, the orchestrator seamlessly falls back **100% to the pure API fleet**. It tracks equivalent baseline savings (`AGY Quota Saved` vs `gemini-4-carbon`) and preserves strict **Context Minimization** via file pointers (`docs/reports/desktop_worker/{job_id}.md`).
+The **Gemini Desktop Worker** (`gemini-desktop-app` in `EXTERNAL_WORKERS`) enables Antigravity (`agy`) orchestrators and subagents to operate `gemini-desktop-app` as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) via the developer's locally authenticated **Google Gemini Desktop App**. Under the **Conditional 60% Peer Allocation Policy** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), when `desktop-doctor` / `GET /api/desktop/status` reports `ready == true` (macOS or Windows), `gemini-desktop-app` takes ~60% of total SWE workload (sequential heavy stages + at most 1 heavy builder per `parallel_group`) while the remaining ~40% executes concurrently on the AGY API fleet (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`) and/or **Channel C OpenCode Go CLI** (18 curated `opencode-go/*` models + dynamic discovery, 4-worker parallel pool, hybrid default share `ORCHESTRATOR_OPENCODE_SHARE=0.45`).
+
+`client.py preflight` reports one of **4 execution modes**:
+- **`TRIPLE_CHANNEL`** (`desktop_ready == true` AND `opencode_ready == true`): Desktop 60% + OpenCode 45% + AGY Subagents in parallel.
+- **`HYBRID_60_DESKTOP`** (`desktop_ready == true`, OpenCode unavailable): Desktop 60% + AGY Subagents 40%.
+- **`HYBRID_OPENCODE`** (`desktop_ready == false`, `opencode_ready == true`): OpenCode CLI ~45% + AGY Subagents ~55% parallel.
+- **`API_ONLY_100`** (`desktop_ready == false`, OpenCode unavailable or `--no-opencode` / `--budget-mode api_only`): 100% AGY Subagents.
+
+When Desktop is not ready (`ready == false`, missing app or locked screen) or `--no-desktop` / `--api-only` is set, the orchestrator seamlessly falls back to `HYBRID_OPENCODE` (when OpenCode is ready) or `API_ONLY_100`. It tracks equivalent baseline savings (`AGY Quota Saved` vs `gemini-4-carbon`) and preserves strict **Context Minimization** via file pointers (`docs/reports/desktop_worker/{job_id}.md`).
 
 ### Supported Platforms & Stdlib-Only Drivers
 | Platform | Driver Name | App Discovery & Automation Strategy (Zero External `pip` Packages) |
@@ -62,12 +70,13 @@ By default (`--background`, `background=True`), the Desktop Worker runs with **z
    - `gemini-desktop-app` operates as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) prioritized for **~60% of total SWE workload** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`):
      - **Sequential Heavy Stages**: `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, and `doc-generator`.
      - **Parallel Fan-Out Cap**: **At most 1 heavy builder per `parallel_group`** (`allow_edits=True`), guaranteeing `Gemini.app`'s single-window FIFO lock NEVER blocks concurrent Fan-Out.
-   - **Remaining ~40% Runs Concurrently on AGY API**:
+   - **Remaining ~40% Runs Concurrently on AGY API + Channel C OpenCode Go CLI**:
      - `gemini-4-hydrogen` (`198 tok/s`) for sibling parallel builders, `test-engineer`, and `scout`.
      - `gemini-4-neon` spillover when the Desktop FIFO queue is busy or for additional multi-file slices.
+     - Channel C OpenCode Go CLI (`ORCHESTRATOR_OPENCODE_SHARE=0.45`, 18 curated models + dynamic discovery, 4-worker pool `max_concurrency=4` via `ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4` on disjoint file scopes) when `opencode_ready == true` (`TRIPLE_CHANNEL`).
      - `gemini-4-carbon` (`high`) strictly locked on **Rule 1 Security Audits**.
 2. **When Gemini Desktop App is NOT installed or NOT ready (`ready == false`, e.g., missing app or locked screen)** — or `--no-desktop` / `--api-only` is passed:
-   - Automatically and seamlessly falls back **100% to the pure API fleet (`Gemini 4 Neon` + `Gemini 4 Hydrogen` + `Gemini 4 Carbon` + `Gemini 3.8 Flash`)** just as before.
+   - Automatically and seamlessly falls back to **`HYBRID_OPENCODE`** (OpenCode CLI ~45% + AGY Subagents ~55% parallel) when OpenCode is ready, or **`API_ONLY_100`** (100% AGY API fleet: `Gemini 4 Neon` + `Gemini 4 Hydrogen` + `Gemini 4 Carbon`) when OpenCode is unavailable or `--no-opencode` / `--budget-mode api_only` is passed.
 
 ### 3.2 Workload Fit Matrix
 | Workload Type | Route to `gemini-desktop-app`? | Recommended Tier / Rule |
@@ -76,7 +85,8 @@ By default (`--background`, `background=True`), the Desktop Worker runs with **z
 | **Heavy Builder Slice in `parallel_group`** | **YES (Max 1 / group)** | At most **1** heavy builder per `parallel_group` (`mode="task"`, `allow_edits=True`, disjoint files) so the single-window FIFO lock never blocks sibling `gemini-4-hydrogen` (`198 tok/s`) builders. |
 | **Sibling Parallel Builders, `test-engineer`, `scout` (~40% API Share)** | **NO (Run on AGY API)** | Keep on **`gemini-4-hydrogen`** (`198 tok/s`) or **`gemini-4-neon`** spillover for true parallel Fan-Out concurrency. |
 | **Security Audits / Unredacted Auth, Secrets, PII** | **NEVER** | **Rule 1 Guardrail**: `has_security_impact=True` or security keywords (`auth`, `crypto`, `jwt`, `owasp`, `cve`, `rbac`) MUST stay strictly locked on **`gemini-4-carbon`** (`high`). Use `--strict-secrets` whenever accidental secret presence must abort. |
-| **Low-Latency Telemetry / Micro-Linting** | **NEVER** | GUI round-trip (`10s–180s`) is unsuitable for sub-second tasks; keep on **`gemini-3.8-flash`**. |
+| **Low-Latency Telemetry / Micro-Linting** | **NEVER** | GUI round-trip (`10s–180s`) is unsuitable for sub-second tasks; keep on **Channel C OpenCode Go CLI** Tier-4 **`opencode-go/glm-5.3-flash` / `gpt-6-luna` / `claude-haiku-5-5` / `hy4-flash`** (18 curated models + dynamic discovery, 4-worker pool, hybrid share `ORCHESTRATOR_OPENCODE_SHARE=0.45`) or AGY `gemini-4-hydrogen` (`inherit`) fallback. |
+| **Strong Non-Security Personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) when OpenCode is ready** | **Channel A if Desktop ready, else Channel C Tier-1/2** | In `TRIPLE_CHANNEL`, Desktop takes sequential synthesis when ready; in `HYBRID_OPENCODE`, `spec-engineer`/`task-planner`/`code-reviewer` run on OpenCode Tier-1 `opencode-go/glm-5.4` -> `glm-5.3` -> `qwen4-max` (`high`), and `debugger`/`performance-auditor` on Tier-2 `opencode-go/deepseek-v4-pro` -> `minimax-m4` (rotating off DeepSeek `2x` UTC peak). `security-auditor` / `has_security_impact` / critical security MUST stay locked on AGY `gemini-4-carbon` (`high`). |
 
 ---
 
@@ -115,10 +125,20 @@ python3 packages/orchestrator/desktop_worker.py doctor --json
 Run the pre-flight gate and allocate your DAG across `gemini-desktop-app` (~60%, `ORCHESTRATOR_DESKTOP_SHARE=0.60`) and the AGY API fleet (~40%)—with automatic 100% pure API fallback when `ready == false`:
 ```bash
 # 1. Pre-flight check + automatic 60% peer allocation on the active DAG
+python3 packages/orchestrator/client.py preflight --workspace .
 python3 packages/orchestrator/client.py desktop-doctor --format text
-ORCHESTRATOR_DESKTOP_SHARE=0.60 python3 packages/orchestrator/client.py allocate-dag \
+ORCHESTRATOR_DESKTOP_SHARE=0.60 ORCHESTRATOR_OPENCODE_SHARE=0.45 python3 packages/orchestrator/client.py allocate-dag \
   --target-desktop-share 0.60 \
+  --target-opencode-share 0.45 \
   --apply
+
+# Companion Channel C dispatch in TRIPLE_CHANNEL / HYBRID_OPENCODE (~45% share, 4-worker pool)
+python3 packages/orchestrator/client.py opencode-dispatch \
+  --task BUILD-30 --agent builder --model opencode-go/deepseek-v4.1-flash \
+  --reasoning-effort high --workspace . --sync \
+  --prompt "Implement BUILD-30 on packages/orchestrator/server.py (disjoint file scope)"
+python3 packages/orchestrator/client.py opencode-status --format text
+python3 packages/orchestrator/client.py opencode-jobs --limit 20 --format text
 
 # 2. Override to force 100% pure API fleet (disables desktop allocation)
 python3 packages/orchestrator/client.py allocate-dag --no-desktop --apply

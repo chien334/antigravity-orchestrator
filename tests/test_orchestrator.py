@@ -78,13 +78,53 @@ class TestDashboardAndREST(OrchestratorTestBase):
                 self.assertIn("connectSSE", body)
 
     def test_cors_headers(self):
-        """OPTIONS /api/tasks: verify CORS preflight headers."""
+        """OPTIONS /api/tasks and /api/state: verify hardened SEC-01 loopback-only CORS contract."""
         url = f"{BASE_URL}/api/tasks"
-        req = urllib.request.Request(url, method="OPTIONS")
-        with urllib.request.urlopen(req, timeout=5) as response:
+
+        # 1. Loopback Origin is echoed with Vary: Origin
+        req_loopback = urllib.request.Request(
+            url,
+            headers={"Origin": "http://localhost:8484"},
+            method="OPTIONS",
+        )
+        with urllib.request.urlopen(req_loopback, timeout=5) as response:
             self.assertEqual(response.status, 204)
-            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), "*")
+            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), "http://localhost:8484")
+            self.assertEqual(response.headers.get("Vary"), "Origin")
             self.assertIn("POST", response.headers.get("Access-Control-Allow-Methods", ""))
+
+        # 2. Missing Origin does NOT return wildcard '*'
+        req_no_origin = urllib.request.Request(url, method="OPTIONS")
+        with urllib.request.urlopen(req_no_origin, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            acao = response.headers.get("Access-Control-Allow-Origin")
+            self.assertIsNone(acao)
+            self.assertNotEqual(acao, "*")
+
+        # 3. Non-loopback Origin does NOT return wildcard '*' on OPTIONS
+        req_evil_opt = urllib.request.Request(
+            url,
+            headers={"Origin": "https://evil.example"},
+            method="OPTIONS",
+        )
+        with urllib.request.urlopen(req_evil_opt, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            acao = response.headers.get("Access-Control-Allow-Origin")
+            self.assertIsNone(acao)
+            self.assertNotEqual(acao, "*")
+
+        # 4. Non-loopback Origin on /api/state is rejected with 403
+        req_evil_state = urllib.request.Request(
+            f"{BASE_URL}/api/state",
+            headers={"Origin": "https://evil.example"},
+            method="GET",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req_evil_state, timeout=5)
+        try:
+            self.assertEqual(ctx.exception.code, 403)
+        finally:
+            ctx.exception.close()
 
     def test_post_tasks_and_get_state(self):
         """POST /api/tasks registers task, GET /api/state reflects updated state and metrics."""

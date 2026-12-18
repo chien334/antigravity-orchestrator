@@ -33,6 +33,10 @@ _LOOPBACK_ORIGIN_RE = re.compile(
     r"^https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$",
     re.IGNORECASE,
 )
+_LOOPBACK_HOST_RE = re.compile(
+    r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?$",
+    re.IGNORECASE,
+)
 _ALLOWED_ARTIFACT_EXTENSIONS = frozenset({".md", ".json", ".txt"})
 DEFAULT_DB_PATH = os.environ.get(
     "ORCHESTRATOR_DB",
@@ -45,18 +49,32 @@ DEFAULT_DB_PATH = os.environ.get(
 try:
     from models import (
         DEFAULT_DESKTOP_TARGET_SHARE,
+        DEFAULT_OPENCODE_MAX_CONCURRENCY,
+        DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+        DEFAULT_OPENCODE_TARGET_SHARE,
         EXTERNAL_WORKERS,
         MODEL_REGISTRY,
+        OPENCODE_MODELS,
         PRICING_TABLE,
         USD_TO_VND_RATE,
         VALID_REASONING_EFFORTS,
         clamp_desktop_share,
+        clamp_opencode_concurrency,
+        clamp_opencode_quota_threshold,
         compute_cost,
         compute_desktop_quota_saved,
+        discover_opencode_models,
         extract_model_and_effort,
         get_all_models_catalog,
+        get_model_allowance,
         get_model_metadata,
+        get_opencode_allowance_summary,
+        get_opencode_allowance_totals,
+        get_opencode_models,
+        get_opencode_plan,
+        get_pricing_multiplier,
         is_external_worker,
+        is_opencode_model,
         normalize_model_name,
         resolve_model_id,
         validate_reasoning_effort,
@@ -68,24 +86,41 @@ try:
         evaluate_ready_tasks,
         compute_model_analytics,
         generate_audit_report,
+        get_failover_candidates,
+        is_security_critical_task,
         is_task_desktop_eligible,
+        is_task_opencode_eligible,
     )
 except ImportError:
     try:
         from packages.orchestrator.models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+            DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+            DEFAULT_OPENCODE_TARGET_SHARE,
             EXTERNAL_WORKERS,
             MODEL_REGISTRY,
+            OPENCODE_MODELS,
             PRICING_TABLE,
             USD_TO_VND_RATE,
             VALID_REASONING_EFFORTS,
             clamp_desktop_share,
+            clamp_opencode_concurrency,
+            clamp_opencode_quota_threshold,
             compute_cost,
             compute_desktop_quota_saved,
+            discover_opencode_models,
             extract_model_and_effort,
             get_all_models_catalog,
+            get_model_allowance,
             get_model_metadata,
+            get_opencode_allowance_summary,
+            get_opencode_allowance_totals,
+            get_opencode_models,
+            get_opencode_plan,
+            get_pricing_multiplier,
             is_external_worker,
+            is_opencode_model,
             normalize_model_name,
             resolve_model_id,
             validate_reasoning_effort,
@@ -97,23 +132,40 @@ except ImportError:
             evaluate_ready_tasks,
             compute_model_analytics,
             generate_audit_report,
+            get_failover_candidates,
+            is_security_critical_task,
             is_task_desktop_eligible,
+            is_task_opencode_eligible,
         )
     except ImportError:
         from .models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+            DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+            DEFAULT_OPENCODE_TARGET_SHARE,
             EXTERNAL_WORKERS,
             MODEL_REGISTRY,
+            OPENCODE_MODELS,
             PRICING_TABLE,
             USD_TO_VND_RATE,
             VALID_REASONING_EFFORTS,
             clamp_desktop_share,
+            clamp_opencode_concurrency,
+            clamp_opencode_quota_threshold,
             compute_cost,
             compute_desktop_quota_saved,
+            discover_opencode_models,
             extract_model_and_effort,
             get_all_models_catalog,
+            get_model_allowance,
             get_model_metadata,
+            get_opencode_allowance_summary,
+            get_opencode_allowance_totals,
+            get_opencode_models,
+            get_opencode_plan,
+            get_pricing_multiplier,
             is_external_worker,
+            is_opencode_model,
             normalize_model_name,
             resolve_model_id,
             validate_reasoning_effort,
@@ -125,7 +177,10 @@ except ImportError:
             evaluate_ready_tasks,
             compute_model_analytics,
             generate_audit_report,
+            get_failover_candidates,
+            is_security_critical_task,
             is_task_desktop_eligible,
+            is_task_opencode_eligible,
         )
 
 # ---------------------------------------------------------------------------
@@ -197,6 +252,68 @@ def _load_desktop_worker_symbols() -> bool:
 
 _load_desktop_worker_symbols()
 
+# ---------------------------------------------------------------------------
+# Resilient OpenCode CLI Worker Imports
+# ---------------------------------------------------------------------------
+OPENCODE_WORKER_AVAILABLE = False
+DEFAULT_OPENCODE_MAX_PROMPT_CHARS = 150_000
+DEFAULT_OPENCODE_TIMEOUT_SEC = 600
+OC_VALID_JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+OpenCodeJobRequest = None
+OpenCodeJobResult = None
+OpenCodeWorkerManager = None
+detect_opencode_environment = None
+redact_opencode_secrets = None
+VALID_OPENCODE_MODELS = frozenset(OPENCODE_MODELS.keys())
+_OPENCODE_STOP_SENTINEL = object()
+
+
+def _load_opencode_worker_symbols() -> bool:
+    """Attempt dual-path import of opencode_worker module safely."""
+    global OPENCODE_WORKER_AVAILABLE
+    global DEFAULT_OPENCODE_MAX_PROMPT_CHARS, DEFAULT_OPENCODE_TIMEOUT_SEC, OC_VALID_JOB_ID_RE
+    global OpenCodeJobRequest, OpenCodeJobResult, OpenCodeWorkerManager
+    global detect_opencode_environment, redact_opencode_secrets
+
+    for mod_name in ("opencode_worker", "packages.orchestrator.opencode_worker"):
+        try:
+            mod = __import__(mod_name, fromlist=["*"])
+            DEFAULT_OPENCODE_MAX_PROMPT_CHARS = getattr(mod, "DEFAULT_MAX_PROMPT_CHARS", 150_000)
+            DEFAULT_OPENCODE_TIMEOUT_SEC = getattr(mod, "DEFAULT_TIMEOUT_SEC", 600)
+            OC_VALID_JOB_ID_RE = getattr(mod, "VALID_JOB_ID_RE", OC_VALID_JOB_ID_RE)
+            OpenCodeJobRequest = getattr(mod, "OpenCodeJobRequest", None)
+            OpenCodeJobResult = getattr(mod, "OpenCodeJobResult", None)
+            OpenCodeWorkerManager = getattr(mod, "OpenCodeWorkerManager", None)
+            detect_opencode_environment = getattr(mod, "detect_opencode_environment", None)
+            redact_opencode_secrets = getattr(mod, "redact_secrets", None)
+            OPENCODE_WORKER_AVAILABLE = OpenCodeWorkerManager is not None
+            if OPENCODE_WORKER_AVAILABLE:
+                return True
+        except ImportError:
+            continue
+
+    if __package__:
+        try:
+            from . import opencode_worker as mod  # type: ignore
+            DEFAULT_OPENCODE_MAX_PROMPT_CHARS = getattr(mod, "DEFAULT_MAX_PROMPT_CHARS", 150_000)
+            DEFAULT_OPENCODE_TIMEOUT_SEC = getattr(mod, "DEFAULT_TIMEOUT_SEC", 600)
+            OC_VALID_JOB_ID_RE = getattr(mod, "VALID_JOB_ID_RE", OC_VALID_JOB_ID_RE)
+            OpenCodeJobRequest = getattr(mod, "OpenCodeJobRequest", None)
+            OpenCodeJobResult = getattr(mod, "OpenCodeJobResult", None)
+            OpenCodeWorkerManager = getattr(mod, "OpenCodeWorkerManager", None)
+            detect_opencode_environment = getattr(mod, "detect_opencode_environment", None)
+            redact_opencode_secrets = getattr(mod, "redact_secrets", None)
+            OPENCODE_WORKER_AVAILABLE = OpenCodeWorkerManager is not None
+            if OPENCODE_WORKER_AVAILABLE:
+                return True
+        except ImportError:
+            pass
+
+    return False
+
+
+_load_opencode_worker_symbols()
+
 _FALLBACK_SECRET_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("google_api_key", re.compile(r"AIza[0-9A-Za-z\-_]{35}"), "[REDACTED:GOOGLE_API_KEY]"),
     ("openai_anthropic_key", re.compile(r"sk-(?:proj-|ant-)?[A-Za-z0-9\-_]{20,}"), "[REDACTED:LLM_API_KEY]"),
@@ -221,6 +338,17 @@ def _is_desktop_auto_ready(status_dict: dict | None) -> bool:
     return bool(status_dict.get("ready", False)) and perms.get("screen_lock") != "locked"
 
 
+def _is_opencode_path(path: str) -> bool:
+    return path == "/api/opencode" or path.startswith("/api/opencode/")
+
+
+def _is_opencode_auto_ready(status_dict: dict | None) -> bool:
+    """Return True only when the OpenCode CLI is installed and its probe succeeded."""
+    if not isinstance(status_dict, dict):
+        return False
+    return bool(status_dict.get("available", False)) and bool(status_dict.get("ready", False))
+
+
 def _is_loopback_origin(origin: str) -> bool:
     if not origin or not isinstance(origin, str):
         return False
@@ -235,6 +363,35 @@ def _is_loopback_origin(origin: str) -> bool:
     if port is not None and not (1 <= port <= 65535):
         return False
     return parsed.hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def _is_loopback_host(host: str) -> bool:
+    """Validate Host header against loopback hosts (localhost, 127.0.0.1, [::1]) with optional port."""
+    if not host or not isinstance(host, str):
+        return False
+    cand = host.strip()
+    m = _LOOPBACK_HOST_RE.match(cand)
+    if not m:
+        return False
+    port_str = m.group(1)
+    if port_str is not None:
+        try:
+            port = int(port_str)
+        except ValueError:
+            return False
+        if not (1 <= port <= 65535):
+            return False
+    return True
+
+
+def _get_configured_api_tokens() -> list[str]:
+    """Return non-empty configured API/Desktop bearer tokens from environment."""
+    tokens: list[str] = []
+    for env_name in ("ORCHESTRATOR_API_TOKEN", "ORCHESTRATOR_DESKTOP_TOKEN"):
+        val = os.environ.get(env_name, "").strip()
+        if val and val not in tokens:
+            tokens.append(val)
+    return tokens
 
 
 def _validate_desktop_app_path(app_path: str, target_os: str = "auto") -> str:
@@ -397,9 +554,35 @@ class StateStore:
         self._desktop_status_cache_ts: float = 0.0
         self._desktop_status_cache_val: dict | None = None
         self._desktop_status_cache_ttl: float = 3.0
+        # OpenCode Go CLI channel state (N-thread concurrent pool)
+        self._opencode_max_concurrency: int = clamp_opencode_concurrency(
+            os.environ.get("ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY"),
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+        )
+        self._opencode_queue = queue.Queue()
+        self._opencode_cancel_events = {}
+        self._opencode_done_events = {}
+        self._opencode_requests = {}
+        self._opencode_redactions = {}
+        self._opencode_active_jobs: dict[str, dict[str, Any]] = {}
+        self._opencode_active_job_id = None
+        self._opencode_worker_threads: list[threading.Thread] = []
+        self._opencode_workers_stop = threading.Event()
+        self._opencode_manager = None
+        self._opencode_manager_workspace_root = None
+        self._opencode_manager_reports_root = None
+        self.auto_opencode_routing: bool = (
+            os.environ.get("ORCHESTRATOR_AUTO_OPENCODE_ROUTING", "1").strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        self._opencode_status_cache_lock = threading.Lock()
+        self._opencode_status_cache_ts: float = 0.0
+        self._opencode_status_cache_val: dict | None = None
+        self._opencode_status_cache_ttl: float = 3.0
         self._init_db()
         self._start_token_auditor()
         self._start_desktop_worker()
+        self._start_opencode_worker()
 
     @property
     def workspace_root(self) -> Path:
@@ -574,6 +757,52 @@ class StateStore:
             if "allow_edits" not in dj_cols:
                 conn.execute("ALTER TABLE desktop_jobs ADD COLUMN allow_edits INTEGER DEFAULT 0")
 
+        cur.execute("PRAGMA table_info(opencode_jobs)")
+        oc_cols = [row["name"] for row in cur.fetchall()]
+        if oc_cols:
+            oc_required = {
+                "task_id": "TEXT",
+                "reasoning_effort": "TEXT",
+                "execution_mode": "TEXT NOT NULL DEFAULT 'opencode_cli'",
+                "workspace_path": "TEXT",
+                "prompt_chars": "INTEGER NOT NULL DEFAULT 0",
+                "prompt_preview": "TEXT",
+                "redaction_count": "INTEGER NOT NULL DEFAULT 0",
+                "redactions_json": "TEXT",
+                "artifact_path": "TEXT",
+                "summary_excerpt": "TEXT",
+                "output_chars": "INTEGER NOT NULL DEFAULT 0",
+                "duration_ms": "INTEGER NOT NULL DEFAULT 0",
+                "input_tokens": "INTEGER NOT NULL DEFAULT 0",
+                "output_tokens": "INTEGER NOT NULL DEFAULT 0",
+                "cache_tokens": "INTEGER NOT NULL DEFAULT 0",
+                "reasoning_tokens": "INTEGER NOT NULL DEFAULT 0",
+                "total_tokens": "INTEGER NOT NULL DEFAULT 0",
+                "cost_usd": "REAL NOT NULL DEFAULT 0.0",
+                "cost_vnd": "INTEGER NOT NULL DEFAULT 0",
+                "saved_usd": "REAL NOT NULL DEFAULT 0.0",
+                "saved_vnd": "INTEGER NOT NULL DEFAULT 0",
+                "pricing_multiplier": "REAL NOT NULL DEFAULT 1.0",
+                "cli_reported_cost_usd": "REAL NOT NULL DEFAULT 0.0",
+                "session_id": "TEXT",
+                "exit_code": "INTEGER",
+                "error_message": "TEXT",
+                "started_at": "TEXT",
+                "completed_at": "TEXT",
+                "attempt_count": "INTEGER NOT NULL DEFAULT 1",
+                "failover_from_model": "TEXT DEFAULT ''",
+                "failover_reason": "TEXT DEFAULT ''",
+                "synced_to_task": "INTEGER NOT NULL DEFAULT 0",
+                # Set to 1 only once the job's tokens/cost have actually been added to the
+                # linked tasks row (REV-02). synced_to_task is kept in lockstep so the
+                # metrics/analytics dedup ("job already represented by its task row") stays exact.
+                "tokens_synced_to_task": "INTEGER NOT NULL DEFAULT 0",
+            }
+            for col_name, col_def in oc_required.items():
+                if col_name not in oc_cols:
+                    conn.execute(f"ALTER TABLE opencode_jobs ADD COLUMN {col_name} {col_def}")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_opencode_jobs_model_created ON opencode_jobs(model, created_at)")
+
     def _init_db(self):
         with self._lock:
             conn = self._get_connection()
@@ -647,12 +876,60 @@ class StateStore:
                     conn.execute("CREATE INDEX IF NOT EXISTS idx_logs_id ON logs(id DESC)")
                     conn.execute("CREATE INDEX IF NOT EXISTS idx_desktop_jobs_status ON desktop_jobs(status)")
                     conn.execute("CREATE INDEX IF NOT EXISTS idx_desktop_jobs_created ON desktop_jobs(created_at DESC)")
+                    conn.execute("""
+                        CREATE TABLE IF NOT EXISTS opencode_jobs (
+                            job_id TEXT PRIMARY KEY,
+                            task_id TEXT,
+                            status TEXT NOT NULL,
+                            model TEXT NOT NULL,
+                            provider_model TEXT NOT NULL,
+                            reasoning_effort TEXT,
+                            execution_mode TEXT NOT NULL DEFAULT 'opencode_cli',
+                            workspace_path TEXT,
+                            prompt_chars INTEGER NOT NULL DEFAULT 0,
+                            prompt_preview TEXT,
+                            redaction_count INTEGER NOT NULL DEFAULT 0,
+                            redactions_json TEXT,
+                            artifact_path TEXT,
+                            summary_excerpt TEXT,
+                            output_chars INTEGER NOT NULL DEFAULT 0,
+                            duration_ms INTEGER NOT NULL DEFAULT 0,
+                            input_tokens INTEGER NOT NULL DEFAULT 0,
+                            output_tokens INTEGER NOT NULL DEFAULT 0,
+                            cache_tokens INTEGER NOT NULL DEFAULT 0,
+                            reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+                            total_tokens INTEGER NOT NULL DEFAULT 0,
+                            cost_usd REAL NOT NULL DEFAULT 0.0,
+                            cost_vnd INTEGER NOT NULL DEFAULT 0,
+                            saved_usd REAL NOT NULL DEFAULT 0.0,
+                            saved_vnd INTEGER NOT NULL DEFAULT 0,
+                            pricing_multiplier REAL NOT NULL DEFAULT 1.0,
+                            cli_reported_cost_usd REAL NOT NULL DEFAULT 0.0,
+                            session_id TEXT,
+                            exit_code INTEGER,
+                            error_message TEXT,
+                            attempt_count INTEGER NOT NULL DEFAULT 1,
+                            failover_from_model TEXT DEFAULT '',
+                            failover_reason TEXT DEFAULT '',
+                            synced_to_task INTEGER NOT NULL DEFAULT 0,
+                            tokens_synced_to_task INTEGER NOT NULL DEFAULT 0,
+                            created_at TEXT NOT NULL,
+                            started_at TEXT,
+                            completed_at TEXT
+                        )
+                    """)
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_opencode_jobs_status ON opencode_jobs(status)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_opencode_jobs_created ON opencode_jobs(created_at DESC)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_opencode_jobs_model_created ON opencode_jobs(model, created_at)")
                     self._migrate_db(conn)
             finally:
                 conn.close()
         with self._desktop_status_cache_lock:
             self._desktop_status_cache_val = None
             self._desktop_status_cache_ts = 0.0
+        with self._opencode_status_cache_lock:
+            self._opencode_status_cache_val = None
+            self._opencode_status_cache_ts = 0.0
 
     def _row_to_task(self, row):
         deps_raw = row["depends_on"]
@@ -763,6 +1040,102 @@ class StateStore:
             "completed_at": row["completed_at"],
         }
 
+    def _row_to_opencode_job(self, row):
+        redactions_raw = row["redactions_json"]
+        redactions = {}
+        if redactions_raw:
+            try:
+                redactions = json.loads(redactions_raw)
+            except Exception:
+                redactions = {}
+
+        keys = row.keys()
+        def _get(name, default=None):
+            return row[name] if name in keys and row[name] is not None else default
+
+        in_tok = int(row["input_tokens"] or 0)
+        out_tok = int(row["output_tokens"] or 0)
+        cache_tok = int(row["cache_tokens"] or 0)
+        reasoning_tok = int(_get("reasoning_tokens", 0) or 0)
+        total_tok = int(row["total_tokens"] or 0)
+        cost_usd = float(row["cost_usd"] or 0.0)
+        cost_vnd = int(row["cost_vnd"] or 0)
+        saved_usd = float(row["saved_usd"] or 0.0)
+        saved_vnd = int(row["saved_vnd"] or 0)
+        mult = float(_get("pricing_multiplier", 1.0) or 1.0)
+        cli_cost = float(_get("cli_reported_cost_usd", 0.0) or 0.0)
+        model = row["model"]
+        canon_model = normalize_model_name(model)
+        meta = get_all_models_catalog(include_discovered=True).get(canon_model) or {}
+        provider_name = str(
+            meta.get("provider")
+            or (str(model).split("/", 1)[0] if "/" in str(model) else "opencode-go")
+        )
+        attempt_count = int(_get("attempt_count", 1) or 1)
+        failover_from_model = _get("failover_from_model") or None
+        failover_reason = _get("failover_reason") or None
+        synced_to_task = int(_get("synced_to_task", 0) or 0)
+        tokens_synced_to_task = int(_get("tokens_synced_to_task", 0) or 0)
+        return {
+            "job_id": row["job_id"],
+            "task_id": _get("task_id"),
+            "status": row["status"],
+            "model": model,
+            "provider": provider_name,
+            "provider_model": row["provider_model"],
+            "reasoning_effort": _get("reasoning_effort"),
+            "execution_mode": _get("execution_mode", "opencode_cli"),
+            "workspace_path": _get("workspace_path"),
+            "prompt_chars": int(row["prompt_chars"] or 0),
+            "prompt_preview": row["prompt_preview"] or "",
+            "redaction_count": int(row["redaction_count"] or 0),
+            "redactions": redactions,
+            "artifact_path": row["artifact_path"],
+            "summary_excerpt": row["summary_excerpt"] or "",
+            "output_chars": int(row["output_chars"] or 0),
+            "raw_char_count": int(row["output_chars"] or 0),
+            "duration_ms": int(row["duration_ms"] or 0),
+            "input_tokens": in_tok,
+            "output_tokens": out_tok,
+            "cache_tokens": cache_tok,
+            "reasoning_tokens": reasoning_tok,
+            "total_tokens": total_tok,
+            "tokens": {
+                "input": in_tok,
+                "output": out_tok,
+                "cache": cache_tok,
+                "reasoning": reasoning_tok,
+                "total": total_tok,
+            },
+            "cost_usd": round(cost_usd, 6),
+            "cost_vnd": cost_vnd,
+            "saved_usd": round(saved_usd, 6),
+            "saved_vnd": saved_vnd,
+            "pricing_multiplier": mult,
+            "cli_reported_cost_usd": round(cli_cost, 6),
+            "cost": {
+                "usd": round(cost_usd, 6),
+                "vnd": cost_vnd,
+                "saved_usd": round(saved_usd, 6),
+                "saved_vnd": saved_vnd,
+                "rates": dict(meta.get("rates") or {}),
+                "pricing_multiplier": mult,
+                "cli_reported_cost_usd": round(cli_cost, 6),
+            },
+            "attempt_count": attempt_count,
+            "failover_from_model": failover_from_model,
+            "failover_reason": failover_reason,
+            "synced_to_task": synced_to_task,
+            "tokens_synced_to_task": tokens_synced_to_task,
+            "session_id": _get("session_id"),
+            "exit_code": _get("exit_code"),
+            "error_message": row["error_message"],
+            "error": row["error_message"],
+            "created_at": row["created_at"],
+            "started_at": row["started_at"],
+            "completed_at": row["completed_at"],
+        }
+
     def _calculate_metrics_conn(self, conn):
         cur = conn.cursor()
         cur.execute("SELECT * FROM tasks")
@@ -825,6 +1198,75 @@ class StateStore:
         except sqlite3.OperationalError:
             pass
 
+        # OpenCode Go CLI channel telemetry aggregates
+        opencode_jobs_total = 0
+        opencode_jobs_queued = 0
+        opencode_jobs_running = 0
+        opencode_jobs_completed = 0
+        opencode_jobs_failed = 0
+        opencode_cost_usd = 0.0
+        opencode_cost_vnd = 0
+        opencode_saved_usd = 0.0
+        opencode_saved_vnd = 0
+        opencode_tokens_total = 0
+        max_conc = clamp_opencode_concurrency(
+            getattr(self, "_opencode_max_concurrency", None),
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+        )
+        try:
+            cur.execute(
+                """
+                SELECT status, input_tokens, output_tokens, cache_tokens, total_tokens,
+                       cost_usd, cost_vnd, saved_usd, saved_vnd,
+                       COALESCE(synced_to_task, 0) AS synced_to_task,
+                       COALESCE(tokens_synced_to_task, 0) AS tokens_synced_to_task
+                FROM opencode_jobs
+                """
+            )
+            oc_rows = cur.fetchall()
+            opencode_jobs_total = len(oc_rows)
+            opencode_jobs_queued = sum(1 for r in oc_rows if r["status"] == "queued")
+            opencode_jobs_running = sum(1 for r in oc_rows if r["status"] == "running")
+            opencode_jobs_completed = sum(1 for r in oc_rows if r["status"] == "completed")
+            opencode_jobs_failed = sum(
+                1 for r in oc_rows
+                if r["status"] in ("failed", "timed_out", "rejected_secrets")
+            )
+            opencode_cost_usd = round(sum(float(r["cost_usd"] or 0.0) for r in oc_rows), 6)
+            opencode_cost_vnd = sum(int(r["cost_vnd"] or 0) for r in oc_rows)
+            opencode_saved_usd = round(sum(float(r["saved_usd"] or 0.0) for r in oc_rows), 6)
+            opencode_saved_vnd = sum(int(r["saved_vnd"] or 0) for r in oc_rows)
+            opencode_tokens_total = sum(int(r["total_tokens"] or 0) for r in oc_rows)
+
+            # Fold ONLY opencode_jobs whose tokens/cost are NOT already carried by a linked
+            # tasks row into overall fleet KPIs. A job is "already represented" as soon as
+            # its tokens were transferred (tokens_synced_to_task / synced_to_task), so a
+            # cancelled-while-running job is neither lost nor double-counted (REV-02).
+            unsynced_rows = [
+                r for r in oc_rows
+                if not int(r["synced_to_task"] or 0) and not int(r["tokens_synced_to_task"] or 0)
+            ]
+            if unsynced_rows:
+                total_input_tokens += sum(int(r["input_tokens"] or 0) for r in unsynced_rows)
+                total_output_tokens += sum(int(r["output_tokens"] or 0) for r in unsynced_rows)
+                total_cache_tokens += sum(int(r["cache_tokens"] or 0) for r in unsynced_rows)
+                grand_total_tokens = total_input_tokens + total_output_tokens + total_cache_tokens
+                denom = total_input_tokens + total_cache_tokens
+                cache_rate = round((total_cache_tokens / denom * 100), 1) if denom > 0 else 0.0
+                total_cost_usd = round(
+                    total_cost_usd + sum(float(r["cost_usd"] or 0.0) for r in unsynced_rows),
+                    4,
+                )
+                total_cost_vnd += sum(int(r["cost_vnd"] or 0) for r in unsynced_rows)
+                total_saved_usd = round(
+                    total_saved_usd + sum(float(r["saved_usd"] or 0.0) for r in unsynced_rows),
+                    4,
+                )
+                total_saved_vnd += sum(int(r["saved_vnd"] or 0) for r in unsynced_rows)
+        except sqlite3.OperationalError:
+            pass
+        opencode_available_slots = max(0, max_conc - opencode_jobs_running)
+
         return {
             "total": total,
             "pending": pending,
@@ -851,6 +1293,18 @@ class StateStore:
             "desktop_quota_saved_usd": desktop_quota_saved_usd,
             "desktop_quota_saved_vnd": desktop_quota_saved_vnd,
             "agy_quota_saved_usd": desktop_quota_saved_usd,
+            "opencode_jobs_total": opencode_jobs_total,
+            "opencode_jobs_queued": opencode_jobs_queued,
+            "opencode_jobs_running": opencode_jobs_running,
+            "opencode_jobs_completed": opencode_jobs_completed,
+            "opencode_jobs_failed": opencode_jobs_failed,
+            "opencode_cost_usd": opencode_cost_usd,
+            "opencode_cost_vnd": opencode_cost_vnd,
+            "opencode_saved_usd": opencode_saved_usd,
+            "opencode_saved_vnd": opencode_saved_vnd,
+            "opencode_tokens_total": opencode_tokens_total,
+            "opencode_max_concurrency": max_conc,
+            "opencode_available_slots": opencode_available_slots,
         }
 
     def upsert_task(
@@ -2080,6 +2534,1583 @@ class StateStore:
             self.broadcast("desktop_job_cancelled", {"job": job_dict, "metrics": metrics})
         return job_dict
 
+    # -----------------------------------------------------------------------
+    # OpenCode Go CLI channel (worker lifecycle, queue, share, jobs)
+    # -----------------------------------------------------------------------
+    def _get_opencode_manager(self):
+        """Lazily initialize or refresh OpenCodeWorkerManager for current workspace/db."""
+        if not OPENCODE_WORKER_AVAILABLE:
+            _load_opencode_worker_symbols()
+        if OpenCodeWorkerManager is None:
+            return None
+        ws_root = self.workspace_root
+        reports_root = Path(os.path.realpath(str(ws_root / "docs" / "reports")))
+        artifacts_dir = Path(os.path.realpath(str(reports_root / "opencode_worker")))
+        if (
+            self._opencode_manager is None
+            or getattr(self, "_opencode_manager_workspace_root", None) != str(ws_root)
+            or getattr(self, "_opencode_manager_reports_root", None) != str(reports_root)
+        ):
+            self._opencode_manager = OpenCodeWorkerManager(
+                artifacts_dir=artifacts_dir,
+                reports_root=reports_root,
+                workspace_root=ws_root,
+                max_concurrency=self._opencode_max_concurrency,
+            )
+            self._opencode_manager_workspace_root = str(ws_root)
+            self._opencode_manager_reports_root = str(reports_root)
+        return self._opencode_manager
+
+    @staticmethod
+    def _scrub_opencode_prompt(prompt: str, strict: bool = False, redact: bool = True) -> tuple[str, dict[str, int], bool]:
+        """Redact secrets for OpenCode prompts using opencode_worker or stdlib fallback."""
+        if not OPENCODE_WORKER_AVAILABLE:
+            _load_opencode_worker_symbols()
+        if redact_opencode_secrets is not None:
+            return redact_opencode_secrets(prompt, strict=strict, redact=redact)
+        counts: dict[str, int] = {}
+        sanitized = prompt
+        total_found = 0
+        for name, pattern, repl in _FALLBACK_SECRET_PATTERNS:
+            matches = pattern.findall(sanitized)
+            if matches:
+                cnt = len(matches)
+                counts[name] = cnt
+                total_found += cnt
+                if redact:
+                    sanitized = pattern.sub(repl, sanitized)
+        return sanitized, counts, bool(strict and total_found > 0)
+
+    def _start_opencode_worker(self):
+        """Start N concurrent daemon workers draining opencode_jobs in parallel."""
+        n = clamp_opencode_concurrency(
+            getattr(self, "_opencode_max_concurrency", None),
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+        )
+        self._opencode_max_concurrency = n
+        if not hasattr(self, "_opencode_workers_stop") or self._opencode_workers_stop is None:
+            self._opencode_workers_stop = threading.Event()
+        else:
+            self._opencode_workers_stop.clear()
+
+        live = [t for t in getattr(self, "_opencode_worker_threads", []) if t.is_alive()]
+        if len(live) >= n:
+            self._opencode_worker_threads = live
+            return
+
+        existing_names = {t.name for t in live}
+        threads = list(live)
+        for idx in range(n):
+            name = f"opencode-worker-{idx}"
+            if name in existing_names:
+                continue
+            t = threading.Thread(
+                target=self._opencode_worker_loop,
+                args=(self._opencode_workers_stop,),
+                name=name,
+                daemon=True,
+            )
+            t.start()
+            threads.append(t)
+        self._opencode_worker_threads = threads
+
+    def shutdown_opencode_workers(self, timeout: float = 2.0) -> None:
+        """Signal OpenCode pool worker threads to exit cleanly and wait up to timeout."""
+        stop_ev = getattr(self, "_opencode_workers_stop", None)
+        if stop_ev is not None:
+            stop_ev.set()
+        threads = [t for t in getattr(self, "_opencode_worker_threads", []) if t.is_alive()]
+        for _ in threads:
+            self._opencode_queue.put(_OPENCODE_STOP_SENTINEL)
+        deadline = time.monotonic() + max(0.05, float(timeout))
+        for t in threads:
+            remaining = max(0.01, deadline - time.monotonic())
+            t.join(timeout=remaining)
+        self._opencode_worker_threads = [
+            t for t in getattr(self, "_opencode_worker_threads", []) if t.is_alive()
+        ]
+
+    def _opencode_worker_loop(self, stop_event: threading.Event | None = None):
+        ev = stop_event or getattr(self, "_opencode_workers_stop", None)
+        while True:
+            if ev is not None and ev.is_set():
+                break
+            try:
+                job_id = self._opencode_queue.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            try:
+                if job_id is _OPENCODE_STOP_SENTINEL:
+                    break
+                if job_id:
+                    self._process_opencode_job(job_id)
+            except Exception as exc:
+                # Never let an unexpected error kill the worker thread (REV-12): mark the
+                # job failed, log it, broadcast it, and keep draining the queue.
+                self._fail_opencode_job_on_error(job_id, exc)
+            finally:
+                self._opencode_queue.task_done()
+
+    def _release_opencode_job_state(
+        self,
+        job_id: str,
+        cancel_ev=None,
+        done_ev=None,
+        req_obj=None,
+        *,
+        force: bool = False,
+    ) -> None:
+        """Idempotent per-job cleanup: free the pool slot, wake sync callers, drop bookkeeping.
+
+        Runs from a ``finally`` so a failure inside job processing can never leak an
+        ``_opencode_active_jobs`` entry (which would permanently saturate the pool).
+        ``force=True`` releases unconditionally (used by the unexpected-error handler,
+        which has no captured event references).
+        """
+        with self._lock:
+            active_entry = self._opencode_active_jobs.get(job_id)
+            if active_entry is not None and (
+                force or done_ev is None or active_entry.get("token") is done_ev
+            ):
+                self._opencode_active_jobs.pop(job_id, None)
+            self._opencode_active_job_id = next(reversed(self._opencode_active_jobs), None)
+            if force:
+                pending_done = self._opencode_done_events.pop(job_id, None)
+                if pending_done is not None:
+                    pending_done.set()
+                self._opencode_cancel_events.pop(job_id, None)
+                self._opencode_requests.pop(job_id, None)
+            else:
+                if done_ev is not None:
+                    done_ev.set()
+                if cancel_ev is not None and self._opencode_cancel_events.get(job_id) is cancel_ev:
+                    self._opencode_cancel_events.pop(job_id, None)
+                if done_ev is not None and self._opencode_done_events.get(job_id) is done_ev:
+                    self._opencode_done_events.pop(job_id, None)
+                if req_obj is not None and self._opencode_requests.get(job_id) is req_obj:
+                    self._opencode_requests.pop(job_id, None)
+            self._opencode_redactions.pop(job_id, None)
+
+    @staticmethod
+    def _job_tokens_synced(row) -> bool:
+        """True when the job row's tokens/cost are already carried by its linked tasks row."""
+        keys = row.keys()
+        synced = (
+            bool(row["synced_to_task"])
+            if "synced_to_task" in keys and row["synced_to_task"] is not None
+            else False
+        )
+        tok_synced = (
+            bool(row["tokens_synced_to_task"])
+            if "tokens_synced_to_task" in keys and row["tokens_synced_to_task"] is not None
+            else False
+        )
+        return synced or tok_synced
+
+    def _fail_opencode_job_on_error(self, job_id, exc: BaseException) -> None:
+        """Mark a job failed after an unexpected worker exception. Must never raise."""
+        try:
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            err_msg = f"OpenCode worker error: {type(exc).__name__}: {exc}"[:500]
+            job_dict = None
+            metrics = None
+            task_id = None
+            try:
+                with self._lock:
+                    conn = self._get_connection()
+                    try:
+                        cur = conn.cursor()
+                        cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                        row = cur.fetchone()
+                        if row is not None:
+                            task_id = row["task_id"]
+                            # Only rescue non-terminal rows: never clobber an already
+                            # completed/cancelled job (its accounting is final).
+                            with conn:
+                                conn.execute(
+                                    """
+                                    UPDATE opencode_jobs SET
+                                        status = 'failed',
+                                        error_message = ?,
+                                        completed_at = COALESCE(completed_at, ?)
+                                    WHERE job_id = ? AND status IN ('queued', 'running')
+                                    """,
+                                    (err_msg, now, job_id),
+                                )
+                            cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                            updated = cur.fetchone()
+                            job_dict = self._row_to_opencode_job(updated) if updated else None
+                            metrics = self._calculate_metrics_conn(conn)
+                    finally:
+                        conn.close()
+            finally:
+                # Belt-and-braces: _process_opencode_job already releases state in its
+                # own finally, but never let an active-job entry survive this path.
+                self._release_opencode_job_state(job_id, force=True)
+
+            try:
+                self.append_log(
+                    task_id or job_id,
+                    "opencode-worker",
+                    "error",
+                    f"OpenCode job {job_id} failed with an unexpected worker error: {err_msg}",
+                )
+            except Exception:
+                pass
+            try:
+                if job_dict is not None:
+                    self.broadcast("opencode_job_failed", {"job": job_dict, "metrics": metrics})
+            except Exception:
+                pass
+        except Exception:
+            # Absolute last resort: the worker thread must stay alive.
+            pass
+
+    def _sync_linked_task_conn(
+        self,
+        conn,
+        *,
+        task_id: str | None,
+        job_id: str,
+        job_status: str,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+        in_tok: int = 0,
+        out_tok: int = 0,
+        cache_tok: int = 0,
+        total_tok: int = 0,
+        artifact_path: str | None = None,
+        summary_excerpt: str = "",
+        error_message: str | None = None,
+        timestamp: str | None = None,
+        already_synced: bool = False,
+        tokens_already_synced: bool = False,
+    ) -> tuple[dict | None, int]:
+        """Synchronize an existing linked tasks row for an OpenCode job transition without fabricating rows.
+
+        Returned flag semantics: ``1`` means the job's tokens/cost are now carried by the
+        linked tasks row, i.e. the caller may mark the job ``synced_to_task`` /
+        ``tokens_synced_to_task``. Status mirroring alone never sets it (REV-02).
+        """
+        clean_tid = (task_id or "").strip()
+        if not clean_tid:
+            return None, 0
+
+        # synced_to_task == 1 has always implied "tokens already transferred"; keep that
+        # legacy invariant so pre-migration rows are never transferred twice.
+        tokens_already_synced = bool(tokens_already_synced or already_synced)
+
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM tasks WHERE task_id = ?", (clean_tid,))
+        t_row = cur.fetchone()
+        if not t_row:
+            return None, 0
+
+        now = timestamp or datetime.datetime.now(datetime.timezone.utc).isoformat()
+        status_lower = (job_status or "").strip().lower()
+
+        if status_lower == "running":
+            cur_progress = int(t_row["progress"] or 0)
+            new_progress = 25 if cur_progress < 25 else cur_progress
+            new_model = model or t_row["model"]
+            new_effort = reasoning_effort if reasoning_effort is not None else t_row["reasoning_effort"]
+            conn.execute(
+                """
+                UPDATE tasks SET
+                    status = 'running',
+                    progress = ?,
+                    model = ?,
+                    reasoning_effort = ?,
+                    updated_at = ?
+                WHERE task_id = ?
+                """,
+                (new_progress, new_model, new_effort, now, clean_tid),
+            )
+            cur.execute("SELECT * FROM tasks WHERE task_id = ?", (clean_tid,))
+            updated = cur.fetchone()
+            return (self._row_to_task(updated) if updated else None), 0
+
+        if status_lower == "cancelled":
+            # Status mirroring and token transfer are decoupled: a cancel request can flip
+            # the linked task while the worker is still producing tokens, so the additive
+            # transfer below must still happen exactly once when the worker reports back.
+            status_changed = False
+            if not already_synced:
+                cur.execute(
+                    """
+                    UPDATE tasks SET
+                        status = 'cancelled',
+                        updated_at = ?
+                    WHERE task_id = ? AND status IN ('pending', 'running')
+                    """,
+                    (now, clean_tid),
+                )
+                status_changed = cur.rowcount > 0
+
+            tokens_transferred = False
+            if not tokens_already_synced:
+                in_val = max(0, int(in_tok or 0))
+                out_val = max(0, int(out_tok or 0))
+                cache_val = max(0, int(cache_tok or 0))
+                add_total = max(0, int(total_tok or 0))
+                if add_total == 0 and (in_val or out_val or cache_val):
+                    add_total = in_val + out_val + cache_val
+                new_model = model or t_row["model"]
+                new_effort = reasoning_effort if reasoning_effort is not None else t_row["reasoning_effort"]
+                conn.execute(
+                    """
+                    UPDATE tasks SET
+                        model = ?,
+                        reasoning_effort = ?,
+                        input_tokens = input_tokens + ?,
+                        output_tokens = output_tokens + ?,
+                        cache_tokens = cache_tokens + ?,
+                        total_tokens = total_tokens + ?,
+                        updated_at = ?
+                    WHERE task_id = ?
+                    """,
+                    (new_model, new_effort, in_val, out_val, cache_val, add_total, now, clean_tid),
+                )
+                tokens_transferred = True
+
+            if not status_changed and not tokens_transferred:
+                return None, (1 if already_synced else 0)
+            cur.execute("SELECT * FROM tasks WHERE task_id = ?", (clean_tid,))
+            updated = cur.fetchone()
+            return (self._row_to_task(updated) if updated else None), (1 if tokens_transferred else 0)
+
+        if tokens_already_synced:
+            return None, 1
+
+        existing_notes = (t_row["notes"] or "").strip()
+        in_val = max(0, int(in_tok or 0))
+        out_val = max(0, int(out_tok or 0))
+        cache_val = max(0, int(cache_tok or 0))
+        add_total = max(0, int(total_tok or 0))
+        if add_total == 0 and (in_val or out_val or cache_val):
+            add_total = in_val + out_val + cache_val
+        new_model = model or t_row["model"]
+        new_effort = reasoning_effort if reasoning_effort is not None else t_row["reasoning_effort"]
+
+        if status_lower == "completed":
+            if artifact_path:
+                note_line = f"[opencode:{job_id} -> {artifact_path}]"
+            elif summary_excerpt:
+                note_line = f"[opencode:{job_id}] {summary_excerpt[:160]}"
+            else:
+                note_line = f"[opencode:{job_id} completed]"
+            if note_line in existing_notes:
+                new_notes = existing_notes
+            else:
+                new_notes = f"{existing_notes}\n{note_line}".strip() if existing_notes else note_line
+            conn.execute(
+                """
+                UPDATE tasks SET
+                    status = 'completed',
+                    progress = 100,
+                    model = ?,
+                    reasoning_effort = ?,
+                    input_tokens = input_tokens + ?,
+                    output_tokens = output_tokens + ?,
+                    cache_tokens = cache_tokens + ?,
+                    total_tokens = total_tokens + ?,
+                    notes = ?,
+                    updated_at = ?
+                WHERE task_id = ?
+                """,
+                (
+                    new_model,
+                    new_effort,
+                    in_val,
+                    out_val,
+                    cache_val,
+                    add_total,
+                    new_notes,
+                    now,
+                    clean_tid,
+                ),
+            )
+            cur.execute("SELECT * FROM tasks WHERE task_id = ?", (clean_tid,))
+            updated = cur.fetchone()
+            return (self._row_to_task(updated) if updated else None), 1
+
+        if status_lower in ("failed", "timed_out", "rejected_secrets"):
+            err_snippet = str(error_message or status_lower)[:240]
+            note_line = f"[opencode:{job_id} {status_lower}: {err_snippet}]"
+            if note_line in existing_notes:
+                new_notes = existing_notes
+            else:
+                new_notes = f"{existing_notes}\n{note_line}".strip() if existing_notes else note_line
+            conn.execute(
+                """
+                UPDATE tasks SET
+                    status = 'failed',
+                    model = ?,
+                    reasoning_effort = ?,
+                    input_tokens = input_tokens + ?,
+                    output_tokens = output_tokens + ?,
+                    cache_tokens = cache_tokens + ?,
+                    total_tokens = total_tokens + ?,
+                    notes = ?,
+                    updated_at = ?
+                WHERE task_id = ?
+                """,
+                (
+                    new_model,
+                    new_effort,
+                    in_val,
+                    out_val,
+                    cache_val,
+                    add_total,
+                    new_notes,
+                    now,
+                    clean_tid,
+                ),
+            )
+            cur.execute("SELECT * FROM tasks WHERE task_id = ?", (clean_tid,))
+            updated = cur.fetchone()
+            return (self._row_to_task(updated) if updated else None), 1
+
+        return None, 0
+
+    def _process_opencode_job(self, job_id: str):
+        """Process one queued OpenCode job.
+
+        All per-job bookkeeping (active-job entry / pool slot, done event, cancel event,
+        request and redaction maps) is ALWAYS released in the ``finally`` below, so an
+        unexpected exception inside processing can never leak an active job and wedge the
+        channel (REV-12). Unexpected exceptions are handled by the worker loop, which marks
+        the row failed and keeps the thread alive.
+        """
+        captured: dict[str, Any] = {}
+        try:
+            self._process_opencode_job_inner(job_id, captured)
+        finally:
+            self._release_opencode_job_state(
+                job_id,
+                captured.get("cancel_ev"),
+                captured.get("done_ev"),
+                captured.get("req_obj"),
+            )
+
+    def _process_opencode_job_inner(self, job_id: str, captured: dict[str, Any]):
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        synced_running_task = None
+        synced_cancel_task = None
+        with self._lock:
+            cancel_ev = self._opencode_cancel_events.get(job_id)
+            done_ev = self._opencode_done_events.get(job_id)
+            req_obj = self._opencode_requests.get(job_id)
+            captured["cancel_ev"] = cancel_ev
+            captured["done_ev"] = done_ev
+            captured["req_obj"] = req_obj
+            pre_redactions = dict(self._opencode_redactions.get(job_id) or {})
+
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                row = cur.fetchone()
+                if not row:
+                    # Per-job state is released by _process_opencode_job's finally.
+                    return
+
+                row_keys = row.keys()
+                row_already_synced = bool(row["synced_to_task"]) if "synced_to_task" in row_keys and row["synced_to_task"] is not None else False
+                row_tokens_synced = self._job_tokens_synced(row)
+                if row["status"] == "cancelled" or (cancel_ev is not None and cancel_ev.is_set()):
+                    already_cancelled = row["status"] == "cancelled"
+                    with conn:
+                        if not already_cancelled:
+                            conn.execute(
+                                "UPDATE opencode_jobs SET status = 'cancelled', completed_at = ?, error_message = COALESCE(error_message, 'Cancelled before execution') WHERE job_id = ?",
+                                (now, job_id),
+                            )
+                        # Always run the cancelled sync (even when the cancel API already
+                        # mirrored the status) so any tokens already recorded on the job row
+                        # reach the linked task exactly once (REV-02).
+                        synced_cancel_task, synced_flag = self._sync_linked_task_conn(
+                            conn,
+                            task_id=row["task_id"],
+                            job_id=job_id,
+                            job_status="cancelled",
+                            model=row["model"],
+                            reasoning_effort=row["reasoning_effort"],
+                            in_tok=int(row["input_tokens"] or 0),
+                            out_tok=int(row["output_tokens"] or 0),
+                            cache_tok=int(row["cache_tokens"] or 0),
+                            total_tok=int(row["total_tokens"] or 0),
+                            timestamp=now,
+                            already_synced=row_already_synced,
+                            tokens_already_synced=row_tokens_synced,
+                        )
+                        if synced_flag:
+                            conn.execute(
+                                "UPDATE opencode_jobs SET synced_to_task = 1, tokens_synced_to_task = 1 WHERE job_id = ?",
+                                (job_id,),
+                            )
+                    cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                    cancelled_row = cur.fetchone()
+                    cancelled_job = self._row_to_opencode_job(cancelled_row) if cancelled_row else None
+                    metrics = self._calculate_metrics_conn(conn)
+                    skip_exec = True
+                else:
+                    already_cancelled = False
+                    skip_exec = False
+                    with conn:
+                        conn.execute(
+                            "UPDATE opencode_jobs SET status = 'running', started_at = ? WHERE job_id = ?",
+                            (now, job_id),
+                        )
+                        synced_running_task, _ = self._sync_linked_task_conn(
+                            conn,
+                            task_id=row["task_id"],
+                            job_id=job_id,
+                            job_status="running",
+                            model=row["model"],
+                            reasoning_effort=row["reasoning_effort"],
+                            timestamp=now,
+                        )
+                    self._opencode_active_jobs[job_id] = {
+                        "job_id": job_id,
+                        "task_id": row["task_id"],
+                        "model": row["model"],
+                        "started_at": now,
+                        "token": done_ev,
+                    }
+                    self._opencode_active_job_id = job_id
+                    cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                    running_job = self._row_to_opencode_job(cur.fetchone())
+                    metrics = self._calculate_metrics_conn(conn)
+            finally:
+                conn.close()
+
+        if skip_exec:
+            if cancelled_job and not already_cancelled:
+                self.broadcast("opencode_job_cancelled", {"job": cancelled_job, "metrics": metrics})
+            if synced_cancel_task is not None:
+                self.broadcast("task_update", {"task": synced_cancel_task, "metrics": metrics})
+            return
+
+        self.broadcast("opencode_job_started", {"job": running_job, "metrics": metrics})
+        if synced_running_task is not None:
+            self.broadcast("task_update", {"task": synced_running_task, "metrics": metrics})
+
+        exec_result = None
+        exec_error = None
+        try:
+            manager = self._get_opencode_manager()
+            if manager is None or req_obj is None:
+                raise RuntimeError("opencode_worker module is not available")
+            exec_result = manager.execute_job(req_obj, cancel_event=cancel_ev)
+        except Exception as exc:
+            exec_error = str(exc)
+
+        done_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        should_broadcast = False
+        sse_event = "opencode_job_failed"
+        final_job = None
+        synced_terminal_task = None
+        failover_log_msg: str | None = None
+        row_task_id: str | None = None
+
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                row = cur.fetchone()
+                if row:
+                    row_keys = row.keys()
+                    row_task_id = row["task_id"]
+                    row_already_cancelled = row["status"] == "cancelled"
+                    row_already_synced = bool(row["synced_to_task"]) if "synced_to_task" in row_keys and row["synced_to_task"] is not None else False
+                    row_tokens_synced = self._job_tokens_synced(row)
+                    was_cancelled = (
+                        row_already_cancelled
+                        or (cancel_ev is not None and cancel_ev.is_set())
+                        or (exec_result is not None and exec_result.status == "cancelled")
+                    )
+                    if was_cancelled:
+                        final_status = "cancelled"
+                        err_msg = row["error_message"] or (exec_result.error if exec_result else None) or "Cancelled by user"
+                        sse_event = "opencode_job_cancelled"
+                        should_broadcast = not row_already_cancelled
+                    elif exec_error is not None:
+                        final_status = "failed"
+                        err_msg = exec_error
+                        sse_event = "opencode_job_failed"
+                        should_broadcast = True
+                    else:
+                        final_status = exec_result.status if exec_result is not None else "failed"
+                        err_msg = exec_result.error if exec_result is not None else "No execution result"
+                        sse_event = "opencode_job_completed" if final_status == "completed" else (
+                            "opencode_job_cancelled" if final_status == "cancelled" else "opencode_job_failed"
+                        )
+                        should_broadcast = True
+
+                    merged_redactions = dict(pre_redactions)
+                    if exec_result is not None and exec_result.redactions:
+                        for k, v in exec_result.redactions.items():
+                            merged_redactions[k] = max(int(merged_redactions.get(k, 0)), int(v or 0))
+                    redaction_count = sum(int(v) for v in merged_redactions.values())
+
+                    actual_model = (getattr(exec_result, "model", None) or row["model"]) if exec_result is not None else row["model"]
+                    actual_provider_model = (getattr(exec_result, "provider_model", None) or row["provider_model"]) if exec_result is not None else row["provider_model"]
+                    actual_effort = getattr(exec_result, "reasoning_effort", row["reasoning_effort"]) if exec_result is not None else row["reasoning_effort"]
+                    attempt_count = int(getattr(exec_result, "attempt_count", 1) or 1) if exec_result is not None else 1
+                    failover_from_model = (getattr(exec_result, "failover_from_model", None) or "") if exec_result is not None else ""
+                    failover_reason = (getattr(exec_result, "failover_reason", None) or "") if exec_result is not None else ""
+                    if attempt_count > 1 or failover_from_model:
+                        failover_log_msg = (
+                            f"OpenCode job {job_id} failed over from {failover_from_model or row['model']} "
+                            f"to {actual_model} ({failover_reason or 'transient_error'}, attempt {attempt_count})."
+                        )
+
+                    artifact_path = exec_result.artifact_path if exec_result is not None else row["artifact_path"]
+                    summary_excerpt = exec_result.summary_excerpt if exec_result is not None else (row["summary_excerpt"] or "")
+                    output_chars = int(exec_result.raw_char_count or 0) if exec_result is not None else 0
+                    duration_ms = int(exec_result.duration_ms or 0) if exec_result is not None else 0
+                    in_tok = int(exec_result.input_tokens or 0) if exec_result is not None else 0
+                    out_tok = int(exec_result.output_tokens or 0) if exec_result is not None else 0
+                    cache_tok = int(exec_result.cache_tokens or 0) if exec_result is not None else 0
+                    reasoning_tok = int(exec_result.reasoning_tokens or 0) if exec_result is not None else 0
+                    total_tok = int(exec_result.total_tokens or 0) if exec_result is not None else 0
+                    cost_usd = float(exec_result.cost_usd or 0.0) if exec_result is not None else 0.0
+                    cost_vnd = int(exec_result.cost_vnd or 0) if exec_result is not None else 0
+                    saved_usd = float(exec_result.saved_usd or 0.0) if exec_result is not None else 0.0
+                    saved_vnd = int(exec_result.saved_vnd or 0) if exec_result is not None else 0
+                    mult = float(exec_result.pricing_multiplier or 1.0) if exec_result is not None else 1.0
+                    cli_cost = float(getattr(exec_result, "cli_reported_cost_usd", 0.0) or 0.0) if exec_result is not None else 0.0
+                    session_id = exec_result.session_id if exec_result is not None else row["session_id"]
+                    exit_code = exec_result.exit_code if exec_result is not None else row["exit_code"]
+
+                    completed_ts = row["completed_at"] or done_at
+                    with conn:
+                        synced_terminal_task, synced_flag = self._sync_linked_task_conn(
+                            conn,
+                            task_id=row["task_id"],
+                            job_id=job_id,
+                            job_status=final_status,
+                            model=actual_model,
+                            reasoning_effort=actual_effort,
+                            in_tok=in_tok,
+                            out_tok=out_tok,
+                            cache_tok=cache_tok,
+                            total_tok=total_tok,
+                            artifact_path=artifact_path,
+                            summary_excerpt=summary_excerpt,
+                            error_message=err_msg,
+                            timestamp=completed_ts,
+                            already_synced=row_already_synced,
+                            tokens_already_synced=row_tokens_synced,
+                        )
+                        # synced_to_task / tokens_synced_to_task only flip once the job's
+                        # tokens/cost are actually carried by the linked tasks row (REV-02).
+                        new_synced_val = 1 if (row_tokens_synced or synced_flag == 1) else 0
+                        conn.execute(
+                            """
+                            UPDATE opencode_jobs SET
+                                status = ?,
+                                model = ?,
+                                provider_model = ?,
+                                reasoning_effort = ?,
+                                attempt_count = ?,
+                                failover_from_model = ?,
+                                failover_reason = ?,
+                                synced_to_task = ?,
+                                tokens_synced_to_task = ?,
+                                artifact_path = ?,
+                                summary_excerpt = ?,
+                                output_chars = ?,
+                                duration_ms = ?,
+                                input_tokens = ?,
+                                output_tokens = ?,
+                                cache_tokens = ?,
+                                reasoning_tokens = ?,
+                                total_tokens = ?,
+                                cost_usd = ?,
+                                cost_vnd = ?,
+                                saved_usd = ?,
+                                saved_vnd = ?,
+                                pricing_multiplier = ?,
+                                cli_reported_cost_usd = ?,
+                                session_id = ?,
+                                exit_code = ?,
+                                redaction_count = ?,
+                                redactions_json = ?,
+                                error_message = ?,
+                                completed_at = ?
+                            WHERE job_id = ?
+                            """,
+                            (
+                                final_status,
+                                actual_model,
+                                actual_provider_model,
+                                actual_effort,
+                                attempt_count,
+                                failover_from_model,
+                                failover_reason,
+                                new_synced_val,
+                                new_synced_val,
+                                artifact_path,
+                                summary_excerpt,
+                                output_chars,
+                                duration_ms,
+                                in_tok,
+                                out_tok,
+                                cache_tok,
+                                reasoning_tok,
+                                total_tok,
+                                round(cost_usd, 6),
+                                cost_vnd,
+                                round(saved_usd, 6),
+                                saved_vnd,
+                                mult,
+                                cli_cost,
+                                session_id,
+                                exit_code,
+                                redaction_count,
+                                json.dumps(merged_redactions),
+                                err_msg,
+                                completed_ts,
+                                job_id,
+                            ),
+                        )
+                    cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                    updated_row = cur.fetchone()
+                    final_job = self._row_to_opencode_job(updated_row) if updated_row else None
+                    metrics = self._calculate_metrics_conn(conn)
+            finally:
+                conn.close()
+
+        # Per-job state (active entry / pool slot, done + cancel events, request and
+        # redaction maps) is released by _process_opencode_job's finally, so nothing can
+        # leak even if the terminal DB block above raised (REV-12).
+
+        if failover_log_msg:
+            self.append_log(row_task_id or job_id, "opencode-worker", "warn", failover_log_msg)
+        if should_broadcast and final_job is not None:
+            self.broadcast(sse_event, {"job": final_job, "metrics": metrics})
+        if synced_terminal_task is not None:
+            self.broadcast("task_update", {"task": synced_terminal_task, "metrics": metrics})
+
+    def get_opencode_monthly_spend(
+        self,
+        plan: str | None = None,
+        at_utc: datetime.datetime | None = None,
+    ) -> dict[str, Any]:
+        """Aggregate current UTC month OpenCode USD spend per model and compute quota status."""
+        active_plan = get_opencode_plan(plan)
+        if at_utc is None:
+            now_utc = datetime.datetime.now(datetime.timezone.utc)
+        elif at_utc.tzinfo is None:
+            now_utc = at_utc.replace(tzinfo=datetime.timezone.utc)
+        else:
+            now_utc = at_utc.astimezone(datetime.timezone.utc)
+
+        month_utc = now_utc.strftime("%Y-%m")
+        month_start_prefix = now_utc.strftime("%Y-%m-01")
+        if now_utc.month == 12:
+            next_month_prefix = f"{now_utc.year + 1:04d}-01-01"
+        else:
+            next_month_prefix = f"{now_utc.year:04d}-{now_utc.month + 1:02d}-01"
+
+        spend_by_model: dict[str, float] = {}
+        job_counts: dict[str, int] = {}
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    SELECT model, COALESCE(SUM(cost_usd), 0.0) AS spent_usd, COUNT(*) AS job_count
+                    FROM opencode_jobs
+                    WHERE created_at >= ? AND created_at < ?
+                      AND status NOT IN ('cancelled', 'rejected_secrets')
+                    GROUP BY model
+                    """,
+                    (month_start_prefix, next_month_prefix),
+                )
+                rows = cur.fetchall()
+            finally:
+                conn.close()
+
+        for row in rows:
+            raw_m = str(row["model"] or "").strip()
+            if not raw_m:
+                continue
+            if raw_m in OPENCODE_MODELS or is_opencode_model(raw_m):
+                canon = normalize_model_name(raw_m)
+            elif "/" in raw_m:
+                canon = raw_m
+            else:
+                canon = normalize_model_name(raw_m)
+            spent_val = float(row["spent_usd"] or 0.0)
+            spend_by_model[canon] = round(spend_by_model.get(canon, 0.0) + spent_val, 6)
+            job_counts[canon] = job_counts.get(canon, 0) + int(row["job_count"] or 0)
+
+        threshold = clamp_opencode_quota_threshold(
+            os.environ.get("ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD"),
+            DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+        )
+        discovered_models = discover_opencode_models()
+        all_keys: list[str] = list(OPENCODE_MODELS.keys())
+        for k in list(discovered_models.keys()) + list(spend_by_model.keys()):
+            if k not in OPENCODE_MODELS and k not in all_keys:
+                all_keys.append(k)
+
+        quota_status: dict[str, dict[str, Any]] = {}
+        for m in all_keys:
+            spent_usd = round(float(spend_by_model.get(m, 0.0)), 6)
+            allowance_usd = get_model_allowance(m, plan=active_plan)
+            multiplier = get_pricing_multiplier(m, at_utc=now_utc)
+            if allowance_usd is not None and allowance_usd > 0:
+                remaining_usd: float | None = round(max(0.0, allowance_usd - spent_usd), 6)
+                utilization = round(spent_usd / allowance_usd, 6)
+                approaching = utilization >= threshold
+                exhausted = utilization >= 1.0
+            else:
+                remaining_usd = None
+                utilization = 0.0
+                approaching = False
+                exhausted = False
+            quota_status[m] = {
+                "spent_usd": spent_usd,
+                "allowance_usd": allowance_usd,
+                "remaining_usd": remaining_usd,
+                "utilization": utilization,
+                "approaching": approaching,
+                "exhausted": exhausted,
+                "peak_active": multiplier > 1.0,
+                "pricing_multiplier": multiplier,
+                "job_count": int(job_counts.get(m, 0)),
+            }
+
+        return {
+            "plan": active_plan,
+            "month_utc": month_utc,
+            "quota_threshold": threshold,
+            "spend_by_model": spend_by_model,
+            "quota_status": quota_status,
+        }
+
+    def get_opencode_status(self) -> dict:
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM opencode_jobs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1")
+                active_row = cur.fetchone()
+                active_job = self._row_to_opencode_job(active_row) if active_row else None
+                metrics = self._calculate_metrics_conn(conn)
+                queue_depth = metrics.get("opencode_jobs_queued", 0)
+            finally:
+                conn.close()
+            live_active_ids = list(self._opencode_active_jobs.keys())
+
+        manager = self._get_opencode_manager()
+        if manager is not None:
+            status_dict = dict(manager.get_status(queue_depth=queue_depth))
+        elif detect_opencode_environment is not None:
+            status_dict = dict(detect_opencode_environment())
+            status_dict["queue_depth"] = queue_depth
+        else:
+            status_dict = {
+                "available": False,
+                "ready": False,
+                "binary": None,
+                "version": None,
+                "queue_depth": queue_depth,
+                "warnings": ["opencode_worker module is not available"],
+                "remediation_steps": ["Ensure packages/orchestrator/opencode_worker.py is installed."],
+            }
+
+        active_plan = get_opencode_plan()
+        quota_threshold = clamp_opencode_quota_threshold(
+            os.environ.get("ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD"),
+            DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+        )
+        spend_snapshot = self.get_opencode_monthly_spend(plan=active_plan)
+        allowance_summary = get_opencode_allowance_summary(plan=active_plan)
+        allowance_totals = get_opencode_allowance_totals(plan=active_plan)
+        discovered_oc = discover_opencode_models()
+
+        max_conc = max(
+            1,
+            int(status_dict.get("max_concurrency", self._opencode_max_concurrency) or self._opencode_max_concurrency),
+        )
+        active_count = max(int(status_dict.get("active_count", 0) or 0), len(live_active_ids))
+        avail_slots = max(0, max_conc - active_count)
+        live_busy = active_count >= max_conc
+        status_dict["max_concurrency"] = max_conc
+        status_dict["active_count"] = active_count
+        status_dict["active_workers"] = active_count
+        status_dict["available_slots"] = avail_slots
+        if not status_dict.get("active_job_ids"):
+            status_dict["active_job_ids"] = live_active_ids
+        status_dict["lock_busy"] = bool(status_dict.get("lock_busy", False) or live_busy)
+        status_dict["pool_busy"] = bool(status_dict.get("pool_busy", False) or status_dict["lock_busy"] or live_busy)
+        status_dict["busy"] = status_dict["pool_busy"]
+        if "discovered_models" not in status_dict:
+            status_dict["discovered_models"] = sorted(discovered_oc.keys())
+        status_dict.setdefault("discovered_models_count", len(status_dict["discovered_models"]))
+        status_dict.setdefault("allowance", allowance_summary)
+        status_dict.setdefault("allowance_totals", allowance_totals)
+
+        share_metrics = self.get_opencode_share_metrics()
+        opencode_share = {
+            "target_share": share_metrics["target_opencode_share"],
+            "current_share": share_metrics["current_opencode_share"],
+            "eligible_tasks": share_metrics["eligible_tasks"],
+            "opencode_tasks": share_metrics["opencode_tasks"],
+            "opencode_ready": _is_opencode_auto_ready(status_dict),
+        }
+        ws_candidate = os.path.realpath(str(self.workspace_root))
+        default_ws = ws_candidate if (os.path.isdir(ws_candidate) and not _is_sensitive_workspace_root(ws_candidate)) else None
+        return {
+            "status": "ok",
+            "opencode": status_dict,
+            "opencode_share": opencode_share,
+            "plan": active_plan,
+            "opencode_plan": active_plan,
+            "quota_threshold": quota_threshold,
+            "opencode_max_concurrency": max_conc,
+            "discovered_opencode_models": discovered_oc,
+            "monthly_spend_by_model": spend_snapshot["spend_by_model"],
+            "quota_status": spend_snapshot["quota_status"],
+            "allowance": allowance_summary,
+            "allowance_totals": allowance_totals,
+            "opencode_allowance_totals": allowance_totals,
+            "active_job": active_job,
+            "queue_depth": queue_depth,
+            "workspace_root": default_ws,
+            "metrics": {
+                "jobs_total": metrics.get("opencode_jobs_total", 0),
+                "jobs_queued": metrics.get("opencode_jobs_queued", 0),
+                "jobs_running": metrics.get("opencode_jobs_running", 0),
+                "jobs_completed": metrics.get("opencode_jobs_completed", 0),
+                "jobs_failed": metrics.get("opencode_jobs_failed", 0),
+                "cost_usd": metrics.get("opencode_cost_usd", 0.0),
+                "cost_vnd": metrics.get("opencode_cost_vnd", 0),
+                "tokens_total": metrics.get("opencode_tokens_total", 0),
+            },
+        }
+
+    def _get_cached_opencode_status(self, force_refresh: bool = False) -> dict:
+        """Return cached get_opencode_status() with a 3.0s TTL for fast router auto-detection."""
+        now_mono = time.monotonic()
+        with self._opencode_status_cache_lock:
+            cached = self._opencode_status_cache_val
+            age = now_mono - self._opencode_status_cache_ts
+        if not force_refresh and cached is not None and age < self._opencode_status_cache_ttl:
+            snapshot = dict(cached)
+            oc = dict(snapshot.get("opencode") or {})
+            with self._lock:
+                live_active_ids = list(self._opencode_active_jobs.keys())
+            live_active = len(live_active_ids)
+            max_conc = max(
+                1,
+                int(oc.get("max_concurrency") or self._opencode_max_concurrency or DEFAULT_OPENCODE_MAX_CONCURRENCY),
+            )
+            effective_active = max(int(oc.get("active_count", 0) or 0), live_active)
+            live_qsize = self._opencode_queue.qsize()
+            live_busy = effective_active >= max_conc
+            oc["max_concurrency"] = max_conc
+            oc["active_count"] = effective_active
+            oc["active_workers"] = effective_active
+            oc["available_slots"] = max(0, max_conc - effective_active)
+            if live_active_ids:
+                oc["active_job_ids"] = live_active_ids
+            oc["queue_depth"] = max(int(oc.get("queue_depth") or 0), live_qsize)
+            oc["lock_busy"] = bool(oc.get("lock_busy") or live_busy)
+            oc["pool_busy"] = bool(oc.get("pool_busy") or oc["lock_busy"] or live_busy)
+            oc["busy"] = oc["pool_busy"]
+            snapshot["opencode"] = oc
+            return snapshot
+
+        fresh = self.get_opencode_status()
+        with self._opencode_status_cache_lock:
+            self._opencode_status_cache_val = fresh
+            self._opencode_status_cache_ts = time.monotonic()
+            return dict(fresh)
+
+    @staticmethod
+    def _compute_opencode_share_from_tasks(
+        tasks: list[dict],
+        target_share: float | None = None,
+    ) -> dict:
+        """Compute OpenCode Go channel share across non-cancelled tasks."""
+        resolved_target = (
+            DEFAULT_OPENCODE_TARGET_SHARE
+            if target_share is None
+            else clamp_desktop_share(target_share, DEFAULT_OPENCODE_TARGET_SHARE)
+        )
+        eligible_tasks = 0
+        opencode_tasks = 0
+        for t in tasks:
+            status = str(t.get("status") or "pending").strip().lower()
+            if status == "cancelled":
+                continue
+            eligible_tasks += 1
+            if is_opencode_model(t.get("model")):
+                opencode_tasks += 1
+        current_share = round(opencode_tasks / eligible_tasks, 4) if eligible_tasks > 0 else 0.0
+        return {
+            "eligible_tasks": eligible_tasks,
+            "opencode_tasks": opencode_tasks,
+            "api_tasks": max(0, eligible_tasks - opencode_tasks),
+            "current_opencode_share": current_share,
+            "current_share": current_share,
+            "target_opencode_share": resolved_target,
+            "target_share": resolved_target,
+            "recommended_models": sorted(OPENCODE_MODELS.keys()),
+        }
+
+    def get_opencode_share_metrics(self, target_share: float | None = None) -> dict:
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM tasks")
+                rows = cur.fetchall()
+            finally:
+                conn.close()
+        return self._compute_opencode_share_from_tasks([dict(r) for r in rows], target_share=target_share)
+
+    @staticmethod
+    def _to_bool(value, default: bool = False) -> bool:
+        if value is None:
+            return default
+        if isinstance(value, str):
+            return value.strip().lower() not in ("0", "false", "no", "off", "")
+        return bool(value)
+
+    def enqueue_opencode_job(self, payload: dict) -> tuple[dict, bool, bool]:
+        """Validate, scrub secrets, persist queued OpenCode job, and dispatch sync or async."""
+        if not isinstance(payload, dict):
+            raise ValueError("JSON object body is required")
+
+        prompt = payload.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("prompt is required and must be a non-empty string")
+        if len(prompt) > DEFAULT_OPENCODE_MAX_PROMPT_CHARS:
+            raise ValueError(
+                f"prompt exceeds maximum allowed length of {DEFAULT_OPENCODE_MAX_PROMPT_CHARS} chars"
+            )
+
+        raw_model = payload.get("model")
+        model_input = str(raw_model).strip() if raw_model is not None and str(raw_model).strip() else "opencode-go/deepseek-v4.1-flash"
+        oc_catalog = get_opencode_models(include_discovered=True)
+        canon_model = normalize_model_name(model_input)
+        if canon_model not in oc_catalog:
+            raise ValueError(
+                f"Invalid OpenCode model '{model_input}'. Must be one of: {', '.join(sorted(oc_catalog))}"
+            )
+        meta = oc_catalog[canon_model]
+        supported_efforts = list(meta.get("supported_reasoning_efforts") or [])
+        raw_effort = payload.get("reasoning_effort")
+        if raw_effort is None:
+            raw_effort = payload.get("effort")
+        if raw_effort in (None, ""):
+            effort = meta.get("default_reasoning_effort")
+        else:
+            valid, normalized = validate_reasoning_effort(canon_model, str(raw_effort))
+            if not valid:
+                supported = ", ".join(supported_efforts) if supported_efforts else "none (no effort variants supported)"
+                raise ValueError(
+                    f"Invalid reasoning_effort '{raw_effort}' for {canon_model}. Must be one of: {supported}"
+                )
+            effort = normalized
+
+        raw_ws = payload.get("workspace_path")
+        if raw_ws is not None and not isinstance(raw_ws, str):
+            raise ValueError("workspace_path must be a string or null")
+        workspace_path: str | None = None
+        if isinstance(raw_ws, str) and raw_ws.strip() != "":
+            workspace_path = _validate_workspace_path(raw_ws)
+        else:
+            ws_candidate = os.path.realpath(str(self.workspace_root))
+            if os.path.isdir(ws_candidate) and not _is_sensitive_workspace_root(ws_candidate):
+                workspace_path = ws_candidate
+
+        raw_job_id = payload.get("job_id")
+        if raw_job_id is not None and str(raw_job_id).strip() != "":
+            job_id = str(raw_job_id).strip()
+            if not OC_VALID_JOB_ID_RE.match(job_id):
+                raise ValueError("Invalid job_id format: must match ^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+        else:
+            ts_part = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
+            job_id = f"oc-{ts_part}-{uuid.uuid4().hex[:6]}"
+
+        try:
+            raw_timeout = payload.get("timeout_sec")
+            timeout_sec = int(DEFAULT_OPENCODE_TIMEOUT_SEC if raw_timeout is None else raw_timeout)
+        except (TypeError, ValueError):
+            raise ValueError("timeout_sec must be an integer")
+        if timeout_sec < 1 or timeout_sec > 3600:
+            raise ValueError("timeout_sec must be between 1 and 3600")
+
+        validated_output_path = _validate_output_path(payload.get("output_path"))
+        redact_flag = self._parse_bool_flag(payload.get("redact_secrets"), "redact_secrets", True)
+        strict_flag = self._parse_bool_flag(payload.get("strict_secrets"), "strict_secrets", False)
+        async_mode = True if payload.get("async_mode") is None else bool(payload.get("async_mode"))
+        task_id = str(payload["task_id"]).strip() if payload.get("task_id") else None
+        raw_meta = payload.get("metadata")
+        clean_metadata = {str(k): str(v) for k, v in raw_meta.items()} if isinstance(raw_meta, dict) else {}
+
+        # SEC-04: Enforce Rule 1 Carbon Security Lock on direct OpenCode dispatch
+        sec_agent = str(
+            payload.get("agent_type")
+            or payload.get("agent")
+            or clean_metadata.get("agent_type")
+            or clean_metadata.get("agent")
+            or ""
+        ).strip()
+        sec_complexity = str(
+            payload.get("complexity")
+            or payload.get("tier")
+            or clean_metadata.get("complexity")
+            or clean_metadata.get("tier")
+            or "medium"
+        ).strip()
+        sec_scope = str(
+            payload.get("scope")
+            or clean_metadata.get("scope")
+            or ""
+        ).strip()
+        raw_sec_impact = (
+            payload.get("has_security_impact")
+            if payload.get("has_security_impact") is not None
+            else (
+                payload.get("security_impact")
+                if payload.get("security_impact") is not None
+                else clean_metadata.get("has_security_impact")
+            )
+        )
+        sec_impact = self._parse_bool_flag(raw_sec_impact, "has_security_impact", False)
+        _security_aliases = frozenset({"security-auditor", "security_auditor", "sec-auditor", "security"})
+
+        def _is_rule1_locked(a_type: str, comp: str, sc: str, impact: bool) -> bool:
+            if (a_type or "").strip().lower() in _security_aliases:
+                return True
+            return bool(
+                is_security_critical_task(
+                    agent_type=a_type,
+                    complexity=comp,
+                    scope=sc,
+                    has_security_impact=impact,
+                )
+            )
+
+        if _is_rule1_locked(sec_agent, sec_complexity, sec_scope, sec_impact):
+            raise ValueError(
+                "Rule 1 Carbon Security Lock: security-critical tasks cannot be dispatched to OpenCode CLI; "
+                "route to gemini-4-carbon (high) via AGY API."
+            )
+
+        if task_id:
+            with self._lock:
+                conn = self._get_connection()
+                try:
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT agent_type, complexity, scope FROM tasks WHERE task_id = ?",
+                        (task_id,),
+                    )
+                    linked_row = cur.fetchone()
+                finally:
+                    conn.close()
+            if linked_row:
+                row_agent = str(linked_row["agent_type"] or "").strip()
+                row_comp = str(linked_row["complexity"] or "medium").strip()
+                row_scope = str(linked_row["scope"] or "").strip()
+                if _is_rule1_locked(row_agent, row_comp, row_scope, sec_impact):
+                    raise ValueError(
+                        f"Rule 1 Carbon Security Lock: linked task '{task_id}' is security-critical and "
+                        "cannot be dispatched to OpenCode CLI; route to gemini-4-carbon (high) via AGY API."
+                    )
+
+        preview_scrubbed, _, _ = self._scrub_opencode_prompt(prompt, strict=False, redact=True)
+        prompt_preview = preview_scrubbed[:200]
+        sanitized_prompt, redactions, blocked_by_strict = self._scrub_opencode_prompt(
+            prompt, strict=strict_flag, redact=redact_flag
+        )
+        redaction_count = sum(int(v) for v in redactions.values())
+        provider_model = str(meta.get("provider_model") or canon_model)
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        if blocked_by_strict:
+            err_msg = "Rejected by strict_secrets policy: secret pattern(s) detected in prompt."
+            synced_rejected_task = None
+            with self._lock:
+                conn = self._get_connection()
+                try:
+                    cur = conn.cursor()
+                    cur.execute("SELECT job_id FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                    if cur.fetchone():
+                        raise ValueError(f"Duplicate job_id '{job_id}'")
+                    with conn:
+                        conn.execute(
+                            """
+                            INSERT INTO opencode_jobs (
+                                job_id, task_id, status, model, provider_model, reasoning_effort,
+                                execution_mode, workspace_path, prompt_chars, prompt_preview,
+                                redaction_count, redactions_json, artifact_path, summary_excerpt,
+                                output_chars, duration_ms, input_tokens, output_tokens, cache_tokens,
+                                reasoning_tokens, total_tokens, cost_usd, cost_vnd, saved_usd, saved_vnd,
+                                pricing_multiplier, cli_reported_cost_usd, session_id, exit_code,
+                                error_message, attempt_count, failover_from_model, failover_reason,
+                                synced_to_task, created_at, started_at, completed_at
+                            ) VALUES (?, ?, 'rejected_secrets', ?, ?, ?, 'opencode_cli', ?, ?, ?, ?, ?, NULL, '', 0, 0, 0, 0, 0, 0, 0, 0.0, 0, 0.0, 0, 1.0, 0.0, NULL, NULL, ?, 1, '', '', 0, ?, ?, ?)
+                            """,
+                            (
+                                job_id,
+                                task_id,
+                                canon_model,
+                                provider_model,
+                                effort,
+                                workspace_path,
+                                len(prompt),
+                                prompt_preview,
+                                redaction_count,
+                                json.dumps(redactions),
+                                err_msg,
+                                now,
+                                now,
+                                now,
+                            ),
+                        )
+                        synced_rejected_task, synced_flag = self._sync_linked_task_conn(
+                            conn,
+                            task_id=task_id,
+                            job_id=job_id,
+                            job_status="rejected_secrets",
+                            model=canon_model,
+                            reasoning_effort=effort,
+                            error_message=err_msg,
+                            timestamp=now,
+                        )
+                        if synced_flag:
+                            conn.execute(
+                                "UPDATE opencode_jobs SET synced_to_task = 1, tokens_synced_to_task = 1 WHERE job_id = ?",
+                                (job_id,),
+                            )
+                    cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                    rejected_job = self._row_to_opencode_job(cur.fetchone())
+                    metrics = self._calculate_metrics_conn(conn)
+                finally:
+                    conn.close()
+            self.append_log(
+                task_id or job_id,
+                "opencode-worker",
+                "warn",
+                f"OpenCode job {job_id} rejected by strict_secrets ({redaction_count} secret match(es): {redactions})",
+            )
+            self.broadcast("opencode_job_failed", {"job": rejected_job, "metrics": metrics})
+            if synced_rejected_task is not None:
+                self.broadcast("task_update", {"task": synced_rejected_task, "metrics": metrics})
+            return rejected_job, async_mode, True
+
+        if OpenCodeJobRequest is None:
+            raise RuntimeError("opencode_worker module is not available")
+
+        env_failover = (
+            os.environ.get("ORCHESTRATOR_OPENCODE_FAILOVER", "1").strip().lower()
+            not in ("0", "false", "no", "off")
+        )
+        failover_enabled = self._parse_bool_flag(
+            payload.get("failover_enabled"), "failover_enabled", env_failover
+        )
+        fallback_models: list[str] = []
+        if failover_enabled:
+            raw_fb = payload.get("fallback_models")
+            if raw_fb is not None:
+                if isinstance(raw_fb, str):
+                    fallback_models = [raw_fb]
+                elif isinstance(raw_fb, list):
+                    fallback_models = [str(item) for item in raw_fb if item is not None]
+                else:
+                    raise ValueError("fallback_models must be a list of model IDs")
+            else:
+                agent_hint = str(payload.get("agent_type") or clean_metadata.get("agent_type") or "").strip()
+                comp_hint = str(payload.get("complexity") or clean_metadata.get("complexity") or "").strip()
+                budget_hint = str(payload.get("budget_mode") or clean_metadata.get("budget_mode") or "balanced").strip()
+                if task_id and (not agent_hint or not comp_hint):
+                    with self._lock:
+                        conn = self._get_connection()
+                        try:
+                            cur = conn.cursor()
+                            cur.execute("SELECT agent_type, complexity FROM tasks WHERE task_id = ?", (task_id,))
+                            t_row = cur.fetchone()
+                            if t_row:
+                                if not agent_hint:
+                                    agent_hint = str(t_row["agent_type"] or "").strip()
+                                if not comp_hint:
+                                    comp_hint = str(t_row["complexity"] or "").strip()
+                        finally:
+                            conn.close()
+                comp_hint = comp_hint or "medium"
+                active_plan = get_opencode_plan(payload.get("opencode_plan"))
+                threshold = clamp_opencode_quota_threshold(
+                    os.environ.get("ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD"),
+                    DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+                )
+                spend_snapshot = self.get_opencode_monthly_spend(plan=active_plan)
+                discovered_oc = discover_opencode_models()
+                fallback_models = get_failover_candidates(
+                    model=canon_model,
+                    agent_type=agent_hint,
+                    complexity=comp_hint,
+                    budget_mode=budget_hint,
+                    opencode_monthly_spend=spend_snapshot["spend_by_model"],
+                    opencode_plan=active_plan,
+                    quota_threshold=threshold,
+                    opencode_discovered_models=discovered_oc if discovered_oc else None,
+                )
+
+        try:
+            req_obj = OpenCodeJobRequest(
+                job_id=job_id,
+                prompt=sanitized_prompt,
+                task_id=task_id,
+                model=canon_model,
+                reasoning_effort=effort,
+                timeout_sec=timeout_sec,
+                workspace_path=workspace_path,
+                output_path=validated_output_path,
+                redact_secrets=redact_flag,
+                strict_secrets=strict_flag,
+                metadata=clean_metadata,
+                failover_enabled=failover_enabled,
+                fallback_models=fallback_models,
+            )
+        except ValueError as exc:
+            raise ValueError(str(exc))
+
+        cancel_event = threading.Event()
+        done_event = threading.Event()
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT job_id FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                if cur.fetchone():
+                    raise ValueError(f"Duplicate job_id '{job_id}'")
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT INTO opencode_jobs (
+                            job_id, task_id, status, model, provider_model, reasoning_effort,
+                            execution_mode, workspace_path, prompt_chars, prompt_preview,
+                            redaction_count, redactions_json, artifact_path, summary_excerpt,
+                            output_chars, duration_ms, input_tokens, output_tokens, cache_tokens,
+                            reasoning_tokens, total_tokens, cost_usd, cost_vnd, saved_usd, saved_vnd,
+                            pricing_multiplier, cli_reported_cost_usd, session_id, exit_code,
+                            error_message, attempt_count, failover_from_model, failover_reason,
+                            synced_to_task, created_at, started_at, completed_at
+                        ) VALUES (?, ?, 'queued', ?, ?, ?, 'opencode_cli', ?, ?, ?, ?, ?, NULL, '', 0, 0, 0, 0, 0, 0, 0, 0.0, 0, 0.0, 0, 1.0, 0.0, NULL, NULL, NULL, 1, '', '', 0, ?, NULL, NULL)
+                        """,
+                        (
+                            job_id,
+                            task_id,
+                            canon_model,
+                            provider_model,
+                            effort,
+                            workspace_path,
+                            len(prompt),
+                            prompt_preview,
+                            redaction_count,
+                            json.dumps(redactions),
+                            now,
+                        ),
+                    )
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                queued_job = self._row_to_opencode_job(cur.fetchone())
+                metrics = self._calculate_metrics_conn(conn)
+            finally:
+                conn.close()
+
+            self._opencode_cancel_events[job_id] = cancel_event
+            self._opencode_done_events[job_id] = done_event
+            self._opencode_requests[job_id] = req_obj
+            self._opencode_redactions[job_id] = redactions
+            if not any(t.is_alive() for t in getattr(self, "_opencode_worker_threads", [])):
+                self._start_opencode_worker()
+
+        if not redact_flag:
+            self.append_log(
+                task_id or job_id,
+                "opencode-worker",
+                "warn",
+                f"OpenCode job {job_id} dispatched with redact_secrets=False",
+            )
+        elif redaction_count > 0:
+            self.append_log(
+                task_id or job_id,
+                "opencode-worker",
+                "warn",
+                f"SecretRedactor scrubbed {redaction_count} secret(s) prior to OpenCode dispatch for {job_id}: {redactions}",
+            )
+
+        self.broadcast("opencode_job_queued", {"job": queued_job, "metrics": metrics})
+        self._opencode_queue.put(job_id)
+
+        if not async_mode:
+            done_event.wait(timeout=timeout_sec + 15)
+            final_job = self.get_opencode_job(job_id) or queued_job
+            return final_job, False, False
+        return queued_job, True, False
+
+    def list_opencode_jobs(
+        self,
+        job_id: str | None = None,
+        status: str | None = None,
+        limit: int = 50,
+    ) -> list[dict]:
+        safe_limit = max(1, min(1000, int(limit or 50)))
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                clauses = []
+                params: list = []
+                if job_id:
+                    clauses.append("job_id = ?")
+                    params.append(job_id)
+                if status and status.lower() != "all":
+                    clauses.append("status = ?")
+                    params.append(status.lower())
+                where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+                params.append(safe_limit)
+                cur.execute(
+                    f"SELECT * FROM opencode_jobs {where_sql} ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                    tuple(params),
+                )
+                return [self._row_to_opencode_job(r) for r in cur.fetchall()]
+            finally:
+                conn.close()
+
+    def get_opencode_jobs_response(
+        self,
+        job_id: str | None = None,
+        status: str | None = None,
+        limit: int = 50,
+    ) -> dict:
+        jobs = self.list_opencode_jobs(job_id=job_id, status=status, limit=limit)
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT status, cost_usd, cost_vnd, saved_usd, saved_vnd, total_tokens FROM opencode_jobs"
+                )
+                rows = cur.fetchall()
+            finally:
+                conn.close()
+        return {
+            "status": "ok",
+            "jobs": jobs,
+            "summary": {
+                "total": len(rows),
+                "queued": sum(1 for r in rows if r["status"] == "queued"),
+                "running": sum(1 for r in rows if r["status"] == "running"),
+                "completed": sum(1 for r in rows if r["status"] == "completed"),
+                "failed": sum(1 for r in rows if r["status"] in ("failed", "timed_out", "rejected_secrets")),
+                "cancelled": sum(1 for r in rows if r["status"] == "cancelled"),
+                "total_cost_usd": round(sum(float(r["cost_usd"] or 0.0) for r in rows), 6),
+                "total_cost_vnd": sum(int(r["cost_vnd"] or 0) for r in rows),
+                "total_saved_usd": round(sum(float(r["saved_usd"] or 0.0) for r in rows), 6),
+                "total_saved_vnd": sum(int(r["saved_vnd"] or 0) for r in rows),
+                "total_tokens": sum(int(r["total_tokens"] or 0) for r in rows),
+            },
+        }
+
+    def get_opencode_job(self, job_id: str) -> dict | None:
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                row = cur.fetchone()
+                return self._row_to_opencode_job(row) if row else None
+            finally:
+                conn.close()
+
+    def cancel_opencode_job(self, job_id: str) -> dict | None:
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        transitioned = False
+        agent_task_id = None
+        synced_task = None
+        mgr = None
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                row = cur.fetchone()
+                if not row:
+                    return None
+                cancel_ev = self._opencode_cancel_events.get(job_id)
+                if cancel_ev is not None:
+                    cancel_ev.set()
+                mgr = self._opencode_manager
+                prev_status = row["status"]
+                agent_task_id = row["task_id"]
+                row_keys = row.keys()
+                row_already_synced = bool(row["synced_to_task"]) if "synced_to_task" in row_keys and row["synced_to_task"] is not None else False
+                if prev_status in ("queued", "running"):
+                    transitioned = True
+                    with conn:
+                        conn.execute(
+                            "UPDATE opencode_jobs SET status = 'cancelled', completed_at = COALESCE(completed_at, ?), error_message = COALESCE(error_message, 'Cancelled by user') WHERE job_id = ?",
+                            (now, job_id),
+                        )
+                        # Status-only sync. A running worker is still producing tokens, so
+                        # synced_to_task / tokens_synced_to_task must NOT be set here: the
+                        # terminal path transfers the partial tokens exactly once and flips
+                        # both flags then (REV-02).
+                        synced_task, _ = self._sync_linked_task_conn(
+                            conn,
+                            task_id=agent_task_id,
+                            job_id=job_id,
+                            job_status="cancelled",
+                            model=row["model"],
+                            reasoning_effort=row["reasoning_effort"],
+                            timestamp=now,
+                            already_synced=row_already_synced,
+                            tokens_already_synced=True,
+                        )
+                    if prev_status == "queued":
+                        done_ev = self._opencode_done_events.get(job_id)
+                        if done_ev is not None:
+                            done_ev.set()
+                cur.execute("SELECT * FROM opencode_jobs WHERE job_id = ?", (job_id,))
+                job_dict = self._row_to_opencode_job(cur.fetchone())
+                metrics = self._calculate_metrics_conn(conn)
+            finally:
+                conn.close()
+
+        active_mgr = self._get_opencode_manager() or mgr
+        cancel_fn = getattr(active_mgr, "cancel_job", None)
+        if callable(cancel_fn):
+            try:
+                cancel_fn(job_id)
+            except Exception:
+                pass
+
+        if transitioned:
+            self.append_log(
+                agent_task_id or job_id,
+                "opencode-worker",
+                "warn",
+                f"OpenCode job {job_id} cancelled by user (was {prev_status}).",
+            )
+            self.broadcast("opencode_job_cancelled", {"job": job_dict, "metrics": metrics})
+            if synced_task is not None:
+                self.broadcast("task_update", {"task": synced_task, "metrics": metrics})
+        return job_dict
+
     def get_state(self):
         with self._lock:
             conn = self._get_connection()
@@ -2097,13 +4128,19 @@ class StateStore:
                 desktop_rows = cur.fetchall()
                 desktop_jobs = [self._row_to_desktop_job(r) for r in desktop_rows]
 
+                cur.execute("SELECT * FROM opencode_jobs ORDER BY created_at DESC, rowid DESC LIMIT 50")
+                opencode_rows = cur.fetchall()
+                opencode_jobs = [self._row_to_opencode_job(r) for r in opencode_rows]
+
                 metrics = self._calculate_metrics_conn(conn)
                 share_metrics = self._compute_desktop_share_from_tasks(tasks)
+                opencode_share_metrics = self._compute_opencode_share_from_tasks(tasks)
                 return {
                     "tasks": tasks,
                     "logs": logs,
                     "metrics": metrics,
                     "desktop_jobs": desktop_jobs,
+                    "opencode_jobs": opencode_jobs,
                     "desktop": {
                         "jobs_total": metrics["desktop_jobs_total"],
                         "jobs_queued": metrics["desktop_jobs_queued"],
@@ -2114,6 +4151,23 @@ class StateStore:
                         "agy_quota_saved_usd": metrics["desktop_quota_saved_usd"],
                         "agy_quota_saved_vnd": metrics["desktop_quota_saved_vnd"],
                         "desktop_share": share_metrics,
+                    },
+                    "opencode": {
+                        "jobs_total": metrics["opencode_jobs_total"],
+                        "jobs_queued": metrics["opencode_jobs_queued"],
+                        "jobs_running": metrics["opencode_jobs_running"],
+                        "jobs_completed": metrics["opencode_jobs_completed"],
+                        "jobs_failed": metrics["opencode_jobs_failed"],
+                        "queue_depth": metrics["opencode_jobs_queued"],
+                        "active_job_id": self._opencode_active_job_id,
+                        "active_job_ids": list(self._opencode_active_jobs.keys()),
+                        "active_count": len(self._opencode_active_jobs),
+                        "max_concurrency": metrics["opencode_max_concurrency"],
+                        "available_slots": metrics["opencode_available_slots"],
+                        "cost_usd": metrics["opencode_cost_usd"],
+                        "cost_vnd": metrics["opencode_cost_vnd"],
+                        "tokens_total": metrics["opencode_tokens_total"],
+                        "opencode_share": opencode_share_metrics,
                     },
                 }
             finally:
@@ -2158,20 +4212,38 @@ class StateStore:
         }
 
     def reset(self):
+        active_mgr = None
+        active_job_ids_to_cancel: list[str] = []
         with self._lock:
             for ev in list(self._desktop_cancel_events.values()):
                 ev.set()
             for ev in list(self._desktop_done_events.values()):
                 ev.set()
+            for ev in list(self._opencode_cancel_events.values()):
+                ev.set()
+            for ev in list(self._opencode_done_events.values()):
+                ev.set()
+            active_mgr = self._opencode_manager
+            active_job_ids_to_cancel = list(self._opencode_active_jobs.keys())
             while True:
                 try:
                     self._desktop_queue.get_nowait()
                     self._desktop_queue.task_done()
                 except queue.Empty:
                     break
+            while True:
+                try:
+                    self._opencode_queue.get_nowait()
+                    self._opencode_queue.task_done()
+                except queue.Empty:
+                    break
             self._desktop_requests.clear()
             self._desktop_redactions.clear()
             self._desktop_active_job_id = None
+            self._opencode_requests.clear()
+            self._opencode_redactions.clear()
+            self._opencode_active_jobs.clear()
+            self._opencode_active_job_id = None
 
             conn = self._get_connection()
             try:
@@ -2179,12 +4251,25 @@ class StateStore:
                     conn.execute("DELETE FROM tasks")
                     conn.execute("DELETE FROM logs")
                     conn.execute("DELETE FROM desktop_jobs")
+                    conn.execute("DELETE FROM opencode_jobs")
                 metrics = self._calculate_metrics_conn(conn)
             finally:
                 conn.close()
+        cancel_fn = getattr(active_mgr, "cancel_job", None)
+        if callable(cancel_fn):
+            for jid in active_job_ids_to_cancel:
+                try:
+                    cancel_fn(jid)
+                except Exception:
+                    pass
+        if not any(t.is_alive() for t in getattr(self, "_opencode_worker_threads", [])):
+            self._start_opencode_worker()
         with self._desktop_status_cache_lock:
             self._desktop_status_cache_val = None
             self._desktop_status_cache_ts = 0.0
+        with self._opencode_status_cache_lock:
+            self._opencode_status_cache_val = None
+            self._opencode_status_cache_ts = 0.0
         self.broadcast("reset_event", {"metrics": metrics})
         return {"status": "ok", "metrics": metrics}
 
@@ -2671,7 +4756,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="neon">Gemini 4 Neon</option>
               <option value="carbon">Gemini 4 Carbon</option>
               <option value="hydrogen">Gemini 4 Hydrogen</option>
-              <option value="flash">Gemini 3.8 Flash</option>
+              <option value="opencode">OpenCode Go</option>
             </select>
           </div>
         </div>
@@ -2982,7 +5067,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
       };
       const key = (agent || '').toLowerCase();
       const style = colors[key] || 'bg-slate-800 text-slate-300 border-slate-700';
-      return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border ${style}">${agent || 'unknown'}</span>`;
+      return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border ${style}">${escapeHtml(agent || 'unknown')}</span>`;
     }
 
     function getModelBadge(model) {
@@ -2999,13 +5084,10 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
       if (m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') {
         return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-rose-500/10 text-rose-300 border-rose-500/30 flex items-center gap-1 inline-flex" title="Legacy alias mapped to Gemini 4 Neon"><span class="text-[9px]">✦</span>Gemini 4 Neon (Legacy)</span>`;
       }
-      if (m.includes('flash_lite') || m.includes('lite')) {
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-teal-500/15 text-teal-300 border-teal-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>Flash-Lite</span>`;
+      if (m.includes('opencode') || m.includes('glm-') || m.includes('kimi-') || m.includes('deepseek-') || m.includes('hy4')) {
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-violet-500/15 text-violet-300 border-violet-500/30 flex items-center gap-1 inline-flex" title="${escapeHtml(model || '')}"><span class="text-[9px]">⌘</span>OpenCode Go</span>`;
       }
-      if (m.includes('flash') || m.includes('3.8')) {
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-sky-500/15 text-sky-300 border-sky-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>3.8 Flash</span>`;
-      }
-      return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-slate-800 text-slate-400 border-slate-700">${model || 'auto'}</span>`;
+      return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-slate-800 text-slate-400 border-slate-700">${escapeHtml(model || 'auto')}</span>`;
     }
 
     function getComplexityBadge(comp) {
@@ -3017,7 +5099,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         'low': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
       };
       const style = badges[c] || badges['medium'];
-      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase border ${style}">${c}</span>`;
+      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase border ${style}">${escapeHtml(c)}</span>`;
     }
 
     function formatTime(isoStr) {
@@ -3093,7 +5175,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
       }
 
       tbody.innerHTML = activeTasks.map(t => {
-        const pct = t.progress || 0;
+        const pct = Math.max(0, Math.min(100, Number(t.progress) || 0));
         const barColor = t.status === 'completed' ? 'bg-emerald-500' : (t.status === 'blocked' || t.status === 'cancelled' ? 'bg-rose-500' : 'bg-indigo-500');
 
         // Parallel Group badge
@@ -3109,7 +5191,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
             const isDone = parentTask && parentTask.status === 'completed';
             const color = isDone ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
             const icon = isDone ? '✓' : '⏳';
-            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${color} mr-1 inline-block" title="${dep}: ${parentTask ? parentTask.status : 'not found'}">${icon} ${dep}</span>`;
+            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono border ${color} mr-1 inline-block" title="${escapeHtml(dep)}: ${escapeHtml(parentTask ? parentTask.status : 'not found')}">${icon} ${escapeHtml(dep)}</span>`;
           }).join('');
         }
 
@@ -3134,11 +5216,12 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
         `;
 
-        // Action button
+        // Action button (delegated event listener via data-action / data-task-id — no inline onclick interpolation)
+        const safeTaskIdAttr = escapeHtml(t.task_id || '');
         let killBtn = '';
         if (t.status === 'running') {
           killBtn = `
-            <button onclick="killTask('${t.task_id}')" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Dừng khẩn cấp Agent">
+            <button type="button" data-action="kill-task" data-task-id="${safeTaskIdAttr}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Dừng khẩn cấp Agent">
               <svg class="w-3 h-3 text-rose-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" /></svg>
               <span>Kill</span>
             </button>
@@ -3146,7 +5229,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         }
         const actionBtn = `
           <div class="flex items-center justify-center space-x-1.5">
-            <button onclick="openAgentLiveModal('${t.task_id}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-semibold flex items-center gap-1 shadow-sm" title="Xem trực tiếp logs, suy nghĩ và công cụ của Agent">
+            <button type="button" data-action="open-live-modal" data-task-id="${safeTaskIdAttr}" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition text-[11px] font-semibold flex items-center gap-1 shadow-sm" title="Xem trực tiếp logs, suy nghĩ và công cụ của Agent">
               <span>👁️ Live Logs</span>
             </button>
             ${killBtn}
@@ -3155,7 +5238,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
 
         return `
           <tr class="hover:bg-slate-800/30 transition">
-            <td class="py-3 px-4 font-mono font-bold text-white">${t.task_id}</td>
+            <td class="py-3 px-4 font-mono font-bold text-white">${escapeHtml(t.task_id)}</td>
             <td class="py-3 px-4">${getAgentBadge(t.agent_type)}</td>
             <td class="py-3 px-4">${getModelBadge(t.model)}</td>
             <td class="py-3 px-4">${getComplexityBadge(t.complexity)}</td>
@@ -3163,7 +5246,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
             <td class="py-3 px-4">${depsBadge}</td>
             <td class="py-3 px-4">${tokenBadge}</td>
             <td class="py-3 px-4">${costBadge}</td>
-            <td class="py-3 px-4 text-slate-300 max-w-xs truncate" title="${t.scope || ''}">${t.scope || '-'}</td>
+            <td class="py-3 px-4 text-slate-300 max-w-xs truncate" title="${escapeHtml(t.scope || '')}">${escapeHtml(t.scope || '-')}</td>
             <td class="py-3 px-4">${getStatusBadge(t.status)}</td>
             <td class="py-3 px-4">
               <div class="flex items-center space-x-2">
@@ -3174,7 +5257,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
               </div>
             </td>
             <td class="py-3 px-4 text-center">${actionBtn}</td>
-            <td class="py-3 px-4 text-right text-slate-500 font-mono">${formatTime(t.updated_at)}</td>
+            <td class="py-3 px-4 text-right text-slate-500 font-mono">${escapeHtml(formatTime(t.updated_at))}</td>
           </tr>
         `;
       }).join('');
@@ -3196,7 +5279,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
           if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator') return false;
           if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
-          if (modelFilter === 'flash' && !m.includes('flash')) return false;
+          if (modelFilter === 'opencode' && !m.includes('opencode')) return false;
         }
         if (search) {
           const matchId = (t.task_id || '').toLowerCase().includes(search);
@@ -3217,17 +5300,18 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         const cost = t.cost || { usd: 0.0, vnd: 0, saved_usd: 0.0, saved_vnd: 0 };
         const hitRate = (tok.input + tok.cache) > 0 ? ((tok.cache / (tok.input + tok.cache)) * 100).toFixed(1) : '0.0';
 
+        const safeTaskIdAttr = escapeHtml(t.task_id || '');
         let killBtn = '';
         if (t.status === 'running') {
           killBtn = `
-            <button onclick="killTask('${t.task_id}')" class="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px] transition">
+            <button type="button" data-action="kill-task" data-task-id="${safeTaskIdAttr}" class="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px] transition">
               Kill
             </button>
           `;
         }
         const actionBtn = `
           <div class="flex items-center justify-center space-x-1.5">
-            <button onclick="openAgentLiveModal('${t.task_id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-[10px] transition flex items-center gap-1" title="Xem chi tiết các bước Agent đã thực hiện">
+            <button type="button" data-action="open-live-modal" data-task-id="${safeTaskIdAttr}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-[10px] transition flex items-center gap-1" title="Xem chi tiết các bước Agent đã thực hiện">
               <span>👁️ Logs</span>
             </button>
             ${killBtn}
@@ -3236,7 +5320,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
 
         return `
           <tr class="hover:bg-slate-800/30 transition">
-            <td class="py-3 px-4 font-mono font-bold text-white">${t.task_id}</td>
+            <td class="py-3 px-4 font-mono font-bold text-white">${escapeHtml(t.task_id)}</td>
             <td class="py-3 px-4">${getAgentBadge(t.agent_type)}</td>
             <td class="py-3 px-4">${getModelBadge(t.model)}</td>
             <td class="py-3 px-4">${getStatusBadge(t.status)}</td>
@@ -3254,7 +5338,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
               <span class="text-[10px] text-emerald-500/80 block">~${formatMoneyVND(cost.saved_vnd)}</span>
             </td>
             <td class="py-3 px-4 text-center">${actionBtn}</td>
-            <td class="py-3 px-4 text-right text-slate-500 font-mono">${formatTime(t.updated_at || t.created_at)}</td>
+            <td class="py-3 px-4 text-right text-slate-500 font-mono">${escapeHtml(formatTime(t.updated_at || t.created_at))}</td>
           </tr>
         `;
       }).join('');
@@ -3336,10 +5420,10 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         el.className = `log-item font-mono py-0.5 border-b border-slate-900/40 hover:bg-slate-900/60 flex items-start space-x-2`;
         el.dataset.level = log.level || 'info';
         el.innerHTML = `
-          <span class="text-slate-600 select-none">${timeStr}</span>
-          <span class="px-1.5 rounded text-[10px] font-bold uppercase ${color} bg-slate-900 border border-slate-800">${log.level}</span>
-          <span class="text-indigo-400 font-semibold">[${log.task_id || 'SYS'}]</span>
-          <span class="text-slate-400 text-[10px]">(${log.agent_type})</span>
+          <span class="text-slate-600 select-none">${escapeHtml(timeStr)}</span>
+          <span class="px-1.5 rounded text-[10px] font-bold uppercase ${color} bg-slate-900 border border-slate-800">${escapeHtml(log.level || 'info')}</span>
+          <span class="text-indigo-400 font-semibold">[${escapeHtml(log.task_id || 'SYS')}]</span>
+          <span class="text-slate-400 text-[10px]">(${escapeHtml(log.agent_type || 'system')})</span>
           <span class="text-slate-200 flex-1 whitespace-pre-wrap break-all">${escapeHtml(log.message)}</span>
         `;
         container.appendChild(el);
@@ -3383,7 +5467,11 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
 
     function resetState() {
       if (!confirm('Are you sure you want to reset all tasks and telemetry state?')) return;
-      fetch('/api/reset', { method: 'POST' })
+      fetch('/api/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
         .then(r => r.json())
         .then(() => {
           state.tasks = {};
@@ -3694,9 +5782,9 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
                 <span>${icon}</span>
                 <span class="font-bold text-slate-200">${escapeHtml(act.title || 'Hoạt động')}</span>
                 ${typeBadge}
-                <span class="font-mono text-[10px] text-slate-500">Step #${act.step}</span>
+                <span class="font-mono text-[10px] text-slate-500">Step #${escapeHtml(String(act.step ?? 0))}</span>
               </div>
-              <span class="font-mono text-[10px] text-slate-500">${formatTime(act.time)}</span>
+              <span class="font-mono text-[10px] text-slate-500">${escapeHtml(formatTime(act.time))}</span>
             </div>
             <div class="font-mono text-[11px] text-slate-300 bg-slate-950/70 p-2 rounded-lg border border-slate-800/80 whitespace-pre-wrap break-all select-all">${escapeHtml(act.detail || '')}</div>
           </div>
@@ -3709,6 +5797,18 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
         }, 20);
       }
     }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const taskId = btn.getAttribute('data-task-id');
+      if (action === 'kill-task' && taskId) {
+        killTask(taskId);
+      } else if (action === 'open-live-modal' && taskId) {
+        openAgentLiveModal(taskId);
+      }
+    });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeAgentLiveModal();
@@ -3840,57 +5940,121 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         pass
 
     def _set_cors_headers(self, request_path: str | None = None):
-        raw_path = request_path if request_path is not None else urlparse(getattr(self, "path", "")).path
-        if _is_desktop_path(raw_path):
-            origin = (self.headers.get("Origin") or "").strip()
-            if origin and _is_loopback_origin(origin):
-                self.send_header("Access-Control-Allow-Origin", origin)
-                self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-            return
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and _is_loopback_origin(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Orchestrator-Token")
 
-    def _check_desktop_access(self) -> bool:
-        client_ip = (self.client_address[0] if self.client_address else "") or ""
-        expected_token = os.environ.get("ORCHESTRATOR_DESKTOP_TOKEN", "").strip()
-        auth_header = (self.headers.get("Authorization") or "").strip()
-        token_ok = False
-        if expected_token and auth_header.lower().startswith("bearer "):
-            supplied = auth_header[7:].strip()
-            token_ok = hmac.compare_digest(supplied, expected_token)
-
-        if client_ip not in LOOPBACK_IPS and not token_ok:
+    def _check_host_header(self) -> bool:
+        """Validate Host header against loopback hosts to block DNS rebinding."""
+        host = (self.headers.get("Host") or "").strip()
+        req_ver = str(getattr(self, "request_version", "") or "")
+        if host:
+            if not _is_loopback_host(host):
+                self.close_connection = True
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"error": "Invalid or non-loopback Host header"},
+                )
+                return False
+        elif req_ver == "HTTP/1.1":
             self.close_connection = True
             self._send_json(
                 HTTPStatus.FORBIDDEN,
-                {"error": "Desktop endpoints require loopback client IP or valid ORCHESTRATOR_DESKTOP_TOKEN"},
+                {"error": "Missing Host header"},
             )
+            return False
+        return True
+
+    def _check_api_access(self) -> bool:
+        """Unified SEC-01/SEC-03 guard: Host check, Origin check, and loopback-enforced token check."""
+        if not self._check_host_header():
             return False
 
         origin = (self.headers.get("Origin") or "").strip()
-        if origin and not _is_loopback_origin(origin) and not token_ok:
+        if origin and not _is_loopback_origin(origin):
             self.close_connection = True
             self._send_json(
                 HTTPStatus.FORBIDDEN,
-                {"error": "Cross-origin requests to desktop endpoints are restricted to loopback origins"},
+                {"error": "Cross-origin requests are restricted to loopback origins"},
             )
             return False
-        return True
 
-    def _require_json_content_type(self) -> bool:
-        raw_ct = (self.headers.get("Content-Type") or "").strip()
-        media_type = raw_ct.split(";", 1)[0].strip().lower()
-        if media_type != "application/json":
+        client_ip = (self.client_address[0] if self.client_address else "") or ""
+        configured_tokens = _get_configured_api_tokens()
+
+        supplied_candidates: list[str] = []
+        auth_header = (self.headers.get("Authorization") or "").strip()
+        if auth_header.lower().startswith("bearer "):
+            bearer_val = auth_header[7:].strip()
+            if bearer_val:
+                supplied_candidates.append(bearer_val)
+        x_tok = (self.headers.get("X-Orchestrator-Token") or "").strip()
+        if x_tok:
+            supplied_candidates.append(x_tok)
+
+        token_ok = False
+        if configured_tokens and supplied_candidates:
+            for cand in supplied_candidates:
+                for expected in configured_tokens:
+                    if hmac.compare_digest(cand, expected):
+                        token_ok = True
+                        break
+                if token_ok:
+                    break
+
+        if configured_tokens:
+            # When ORCHESTRATOR_API_TOKEN or ORCHESTRATOR_DESKTOP_TOKEN is configured,
+            # enforce token verification even on loopback (no loopback bypass).
+            if not token_ok:
+                self.close_connection = True
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"error": "Valid ORCHESTRATOR_API_TOKEN or ORCHESTRATOR_DESKTOP_TOKEN is required"},
+                )
+                return False
+        elif client_ip not in LOOPBACK_IPS:
             self.close_connection = True
             self._send_json(
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-                {"error": "Content-Type header must be application/json"},
+                HTTPStatus.FORBIDDEN,
+                {"error": "API endpoints require loopback client IP or configured ORCHESTRATOR_API_TOKEN / ORCHESTRATOR_DESKTOP_TOKEN"},
             )
             return False
+
         return True
+
+    def _check_desktop_access(self) -> bool:
+        return self._check_api_access()
+
+    def _require_json_content_type(
+        self,
+        allow_empty_body: bool = False,
+        allow_empty_json_no_origin: bool = False,
+    ) -> bool:
+        raw_ct = (self.headers.get("Content-Type") or "").strip()
+        media_type = raw_ct.split(";", 1)[0].strip().lower()
+        if media_type == "application/json":
+            return True
+
+        raw_len = (self.headers.get("Content-Length") or "").strip()
+        try:
+            content_length = int(raw_len) if raw_len else 0
+        except ValueError:
+            content_length = 1
+
+        if allow_empty_body and content_length == 0 and not raw_ct:
+            return True
+        if allow_empty_json_no_origin and content_length <= 2 and not (self.headers.get("Origin") or "").strip():
+            return True
+
+        self.close_connection = True
+        self._send_json(
+            HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+            {"error": "Content-Type header must be application/json"},
+        )
+        return False
 
     def _read_json_body(self, max_bytes: int = MAX_JSON_BODY_BYTES) -> dict | None:
         raw_len = self.headers.get("Content-Length")
@@ -3942,11 +6106,15 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
+        if not self._check_host_header():
+            return
         self.send_response(HTTPStatus.NO_CONTENT)
         self._set_cors_headers()
         self.end_headers()
 
     def do_GET(self):
+        if not self._check_host_header():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
 
@@ -3960,17 +6128,30 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
+        if path == "/events" or path.startswith("/api/"):
+            if not self._check_api_access():
+                return
+
         if path == "/api/state":
             data = GLOBAL_STORE.get_state()
             self._send_json(HTTPStatus.OK, data)
             return
 
         if path == "/api/models":
+            active_plan = get_opencode_plan()
+            discovered_oc = discover_opencode_models()
             data = {
                 "status": "ok",
                 "default_model": "gemini-4-neon",
                 "models": MODEL_REGISTRY,
                 "external_workers": EXTERNAL_WORKERS,
+                "opencode_models": OPENCODE_MODELS,
+                "discovered_opencode_models": discovered_oc,
+                "opencode_default_model": "opencode-go/deepseek-v4.1-flash",
+                "opencode_plan": active_plan,
+                "opencode_max_concurrency": GLOBAL_STORE._opencode_max_concurrency,
+                "opencode_allowance": get_opencode_allowance_summary(plan=active_plan),
+                "opencode_allowance_totals": get_opencode_allowance_totals(plan=active_plan),
                 "circuit_breaker_stages": [
                     {
                         "stage": 1,
@@ -4057,6 +6238,42 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"status": "ok", "job": job})
             return
 
+        if path in ("/api/opencode/status", "/api/opencode/status/"):
+            if not self._check_desktop_access():
+                return
+            data = GLOBAL_STORE.get_opencode_status()
+            self._send_json(HTTPStatus.OK, data)
+            return
+
+        if path in ("/api/opencode/jobs", "/api/opencode/jobs/"):
+            if not self._check_desktop_access():
+                return
+            qs = parse_qs(parsed.query)
+            job_id = qs.get("job_id", [None])[0]
+            status_filter = qs.get("status", [None])[0]
+            limit_raw = qs.get("limit", ["50"])[0]
+            try:
+                limit = int(limit_raw)
+            except (TypeError, ValueError):
+                limit = 50
+            data = GLOBAL_STORE.get_opencode_jobs_response(job_id=job_id, status=status_filter, limit=limit)
+            self._send_json(HTTPStatus.OK, data)
+            return
+
+        if path.startswith("/api/opencode/jobs/"):
+            if not self._check_desktop_access():
+                return
+            raw_id = unquote(path[len("/api/opencode/jobs/"):]).strip("/")
+            if not raw_id or "/" in raw_id:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not Found"})
+                return
+            job = GLOBAL_STORE.get_opencode_job(raw_id)
+            if not job:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "OpenCode job not found"})
+                return
+            self._send_json(HTTPStatus.OK, {"status": "ok", "job": job})
+            return
+
         if path == "/api/dag/ready":
             state = GLOBAL_STORE.get_state()
             data = evaluate_dag_ready(state["tasks"])
@@ -4066,7 +6283,8 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
         if path == "/api/analytics/models":
             state = GLOBAL_STORE.get_state()
             desktop_jobs = GLOBAL_STORE.list_desktop_jobs(limit=1000)
-            data = compute_model_analytics(state["tasks"], desktop_jobs=desktop_jobs)
+            opencode_jobs = GLOBAL_STORE.list_opencode_jobs(limit=1000)
+            data = compute_model_analytics(state["tasks"], desktop_jobs=desktop_jobs, opencode_jobs=opencode_jobs)
             share_metrics = GLOBAL_STORE.get_desktop_share_metrics()
             cached_status = GLOBAL_STORE._get_cached_desktop_status()
             desk_info = cached_status.get("desktop", {}) if isinstance(cached_status, dict) else {}
@@ -4078,9 +6296,22 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 "desktop_tasks": share_metrics["desktop_tasks"],
                 "desktop_ready": desktop_ready,
             }
+            oc_share_metrics = GLOBAL_STORE.get_opencode_share_metrics()
+            cached_oc_status = GLOBAL_STORE._get_cached_opencode_status()
+            oc_info = cached_oc_status.get("opencode", {}) if isinstance(cached_oc_status, dict) else {}
+            opencode_share_summary = {
+                "target_share": oc_share_metrics["target_opencode_share"],
+                "current_share": oc_share_metrics["current_opencode_share"],
+                "eligible_tasks": oc_share_metrics["eligible_tasks"],
+                "opencode_tasks": oc_share_metrics["opencode_tasks"],
+                "opencode_ready": _is_opencode_auto_ready(oc_info),
+            }
             data["desktop_share"] = desktop_share_summary
+            data["opencode_share"] = opencode_share_summary
             if isinstance(data.get("summary"), dict):
                 data["summary"]["desktop_share"] = desktop_share_summary
+                data["summary"]["opencode_share"] = opencode_share_summary
+                data["summary"]["opencode_jobs_count"] = data["summary"].get("opencode_jobs_count", len(opencode_jobs))
             self._send_json(HTTPStatus.OK, data)
             return
 
@@ -4089,12 +6320,14 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             fmt = qs.get("format", ["markdown"])[0].lower()
             state = GLOBAL_STORE.get_state()
             desktop_jobs = GLOBAL_STORE.list_desktop_jobs(limit=1000)
+            opencode_jobs = GLOBAL_STORE.list_opencode_jobs(limit=1000)
             report = generate_audit_report(
                 state["tasks"],
                 state["logs"],
                 state["metrics"],
                 format=fmt,
                 desktop_jobs=desktop_jobs,
+                opencode_jobs=opencode_jobs,
             )
             self.send_response(HTTPStatus.OK)
             self._set_cors_headers()
@@ -4208,14 +6441,253 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             )
         return desktop_available, desktop_queue_busy, target_share, "auto_cached"
 
+    @staticmethod
+    def _resolve_router_opencode_context(payload: dict, budget_mode: str) -> dict[str, Any]:
+        """Resolve OpenCode availability, saturation, quota spend, plan, concurrency, and discovery context."""
+        raw_target_share = payload.get(
+            "opencode_target_share",
+            payload.get("target_opencode_share"),
+        )
+        target_share = (
+            DEFAULT_OPENCODE_TARGET_SHARE
+            if raw_target_share is None
+            else clamp_desktop_share(raw_target_share, DEFAULT_OPENCODE_TARGET_SHARE)
+        )
+        raw_plan = payload.get("opencode_plan")
+        opencode_plan = get_opencode_plan(
+            str(raw_plan).strip() if raw_plan is not None else None
+        )
+        env_thresh = clamp_opencode_quota_threshold(
+            os.environ.get("ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD"),
+            DEFAULT_OPENCODE_QUOTA_THRESHOLD,
+        )
+        raw_thresh = payload.get("opencode_quota_threshold")
+        opencode_quota_threshold = (
+            env_thresh
+            if raw_thresh is None
+            else clamp_opencode_quota_threshold(raw_thresh, env_thresh)
+        )
+        default_max_conc = clamp_opencode_concurrency(
+            getattr(GLOBAL_STORE, "_opencode_max_concurrency", None),
+            DEFAULT_OPENCODE_MAX_CONCURRENCY,
+        )
+        raw_max_conc = payload.get("opencode_max_concurrency")
+        opencode_max_concurrency = (
+            clamp_opencode_concurrency(raw_max_conc, default_max_conc)
+            if raw_max_conc is not None
+            else default_max_conc
+        )
+
+        raw_spend = payload.get("opencode_monthly_spend")
+        if isinstance(raw_spend, dict):
+            opencode_monthly_spend: dict[str, float] = {}
+            for k, v in raw_spend.items():
+                try:
+                    opencode_monthly_spend[str(k)] = max(0.0, float(v or 0.0))
+                except (TypeError, ValueError):
+                    pass
+        else:
+            opencode_monthly_spend = GLOBAL_STORE.get_opencode_monthly_spend(
+                plan=opencode_plan
+            ).get("spend_by_model", {})
+
+        raw_discovered = payload.get("opencode_discovered_models")
+        raw_avail = payload.get("opencode_available")
+        raw_busy = payload.get("opencode_queue_busy")
+
+        if raw_avail is not None:
+            available = GLOBAL_STORE._parse_bool_flag(raw_avail, "opencode_available", False)
+            busy = (
+                GLOBAL_STORE._parse_bool_flag(raw_busy, "opencode_queue_busy", False)
+                if raw_busy is not None
+                else False
+            )
+            discovered_models = (
+                raw_discovered
+                if raw_discovered is not None
+                else (discover_opencode_models() if available else None)
+            )
+            return {
+                "opencode_available": available,
+                "opencode_queue_busy": busy,
+                "opencode_target_share": target_share,
+                "detection_source": "explicit",
+                "opencode_monthly_spend": opencode_monthly_spend,
+                "opencode_plan": opencode_plan,
+                "opencode_quota_threshold": opencode_quota_threshold,
+                "opencode_max_concurrency": opencode_max_concurrency,
+                "opencode_discovered_models": discovered_models,
+            }
+
+        if budget_mode == "api_only":
+            busy = (
+                GLOBAL_STORE._parse_bool_flag(raw_busy, "opencode_queue_busy", False)
+                if raw_busy is not None
+                else False
+            )
+            return {
+                "opencode_available": False,
+                "opencode_queue_busy": busy,
+                "opencode_target_share": target_share,
+                "detection_source": "api_only",
+                "opencode_monthly_spend": opencode_monthly_spend,
+                "opencode_plan": opencode_plan,
+                "opencode_quota_threshold": opencode_quota_threshold,
+                "opencode_max_concurrency": opencode_max_concurrency,
+                "opencode_discovered_models": raw_discovered,
+            }
+
+        if not getattr(GLOBAL_STORE, "auto_opencode_routing", True):
+            return {
+                "opencode_available": False,
+                "opencode_queue_busy": False,
+                "opencode_target_share": target_share,
+                "detection_source": "auto_disabled",
+                "opencode_monthly_spend": opencode_monthly_spend,
+                "opencode_plan": opencode_plan,
+                "opencode_quota_threshold": opencode_quota_threshold,
+                "opencode_max_concurrency": opencode_max_concurrency,
+                "opencode_discovered_models": raw_discovered,
+            }
+
+        cached = GLOBAL_STORE._get_cached_opencode_status()
+        oc_info = cached.get("opencode", {}) if isinstance(cached, dict) else {}
+        available = _is_opencode_auto_ready(oc_info)
+        max_conc = max(
+            1,
+            int(oc_info.get("max_concurrency", opencode_max_concurrency) or opencode_max_concurrency),
+        )
+        if raw_max_conc is None:
+            opencode_max_concurrency = max_conc
+        if raw_busy is not None:
+            busy = GLOBAL_STORE._parse_bool_flag(raw_busy, "opencode_queue_busy", False)
+        else:
+            active_count = int(
+                oc_info.get("active_count", 1 if oc_info.get("lock_busy") else 0) or 0
+            )
+            q_depth = int(oc_info.get("queue_depth", 0) or 0)
+            busy = bool(
+                oc_info.get("pool_busy", False)
+                or oc_info.get("lock_busy", False)
+                or active_count >= max_conc
+                or q_depth >= max_conc
+            )
+
+        if raw_discovered is not None:
+            discovered_models = raw_discovered
+        else:
+            disc_map = dict(discover_opencode_models() or {}) if available else {}
+            for mid in (oc_info.get("discovered_models") or []):
+                mid_str = str(mid or "").strip()
+                if mid_str and mid_str not in OPENCODE_MODELS and mid_str not in disc_map:
+                    disc_map[mid_str] = {}
+            discovered_models = disc_map if disc_map else None
+
+        return {
+            "opencode_available": available,
+            "opencode_queue_busy": busy,
+            "opencode_target_share": target_share,
+            "detection_source": "auto_cached",
+            "opencode_monthly_spend": opencode_monthly_spend,
+            "opencode_plan": opencode_plan,
+            "opencode_quota_threshold": opencode_quota_threshold,
+            "opencode_max_concurrency": opencode_max_concurrency,
+            "opencode_discovered_models": discovered_models,
+        }
+
+    def _handle_opencode_post(self, path: str) -> None:
+        if not self._check_desktop_access():
+            return
+        if not self._require_json_content_type():
+            return
+        payload = self._read_json_body()
+        if payload is None:
+            return
+
+        if path == "/api/opencode/dispatch":
+            try:
+                job, is_async, was_rejected_secrets = GLOBAL_STORE.enqueue_opencode_job(payload)
+            except ValueError as exc:
+                err_text = str(exc)
+                err_status = (
+                    HTTPStatus.FORBIDDEN
+                    if "Rule 1 Carbon Security Lock" in err_text
+                    else HTTPStatus.BAD_REQUEST
+                )
+                self._send_json(err_status, {"error": err_text})
+                return
+            if was_rejected_secrets or job.get("status") == "rejected_secrets":
+                self._send_json(HTTPStatus.OK, {"status": "rejected_secrets", "job": job})
+                return
+            if is_async:
+                self._send_json(HTTPStatus.ACCEPTED, {"status": "queued", "job": job})
+                return
+            res_status = "ok" if job.get("status") == "completed" else "error"
+            self._send_json(HTTPStatus.OK, {"status": res_status, "job": job})
+            return
+
+        if path == "/api/opencode/cancel":
+            job_id = payload.get("job_id") if isinstance(payload, dict) else None
+            if not job_id or not str(job_id).strip():
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "job_id is required"})
+                return
+            job = GLOBAL_STORE.cancel_opencode_job(str(job_id).strip())
+            if not job:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "OpenCode job not found"})
+                return
+            self._send_json(HTTPStatus.OK, {"status": "ok", "job": job})
+            return
+
+        if path.startswith("/api/opencode/jobs/") and path.endswith("/cancel"):
+            raw_id = unquote(path[len("/api/opencode/jobs/"):-len("/cancel")]).strip("/")
+            if not raw_id or "/" in raw_id:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "job_id is required"})
+                return
+            job = GLOBAL_STORE.cancel_opencode_job(raw_id)
+            if not job:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "OpenCode job not found"})
+                return
+            self._send_json(HTTPStatus.OK, {"status": "ok", "job": job})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not Found"})
+
     def do_POST(self):
+        if not self._check_host_header():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if _is_opencode_path(path):
+            self._handle_opencode_post(path)
+            return
+
         if _is_desktop_path(path):
-            if not self._check_desktop_access():
+            if not self._check_api_access():
                 return
             if not self._require_json_content_type():
+                return
+        else:
+            if path.startswith("/api/"):
+                if not self._check_api_access():
+                    return
+            if path in (
+                "/api/tasks",
+                "/api/tasks/kill",
+                "/api/logs",
+                "/api/router/recommend",
+                "/api/router/allocate-dag",
+            ):
+                if not self._require_json_content_type(allow_empty_body=True):
+                    return
+            elif path == "/api/reset":
+                if not self._require_json_content_type(
+                    allow_empty_body=True,
+                    allow_empty_json_no_origin=True,
+                ):
+                    return
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not Found"})
                 return
 
         payload = self._read_json_body()
@@ -4334,11 +6806,22 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 desktop_available, desktop_queue_busy, target_share, detection_source = (
                     self._resolve_router_desktop_context(payload, budget_mode)
                 )
+                oc_ctx = self._resolve_router_opencode_context(payload, budget_mode)
+                opencode_available = oc_ctx["opencode_available"]
+                opencode_queue_busy = oc_ctx["opencode_queue_busy"]
+                opencode_target_share = oc_ctx["opencode_target_share"]
+                opencode_detection_source = oc_ctx["detection_source"]
+                opencode_monthly_spend = oc_ctx["opencode_monthly_spend"]
+                opencode_plan = oc_ctx["opencode_plan"]
+                opencode_quota_threshold = oc_ctx["opencode_quota_threshold"]
+                opencode_max_concurrency = oc_ctx["opencode_max_concurrency"]
+                opencode_discovered_models = oc_ctx["opencode_discovered_models"]
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
 
             share_metrics = GLOBAL_STORE.get_desktop_share_metrics(target_share=target_share)
+            opencode_share_metrics = GLOBAL_STORE.get_opencode_share_metrics(target_share=opencode_target_share)
             raw_current_share = payload.get("current_desktop_share")
             if raw_current_share is not None:
                 try:
@@ -4352,6 +6835,24 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     if share_metrics["eligible_tasks"] > 0
                     else None
                 )
+
+            raw_oc_current = payload.get("current_opencode_share")
+            if raw_oc_current is not None:
+                try:
+                    current_opencode_share: float | None = max(0.0, min(1.0, float(raw_oc_current)))
+                except (TypeError, ValueError):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "current_opencode_share must be a float in [0.0, 1.0]"})
+                    return
+            else:
+                current_opencode_share = (
+                    opencode_share_metrics["current_opencode_share"]
+                    if opencode_share_metrics["eligible_tasks"] > 0
+                    else None
+                )
+            prefer_opencode = bool(payload.get("prefer_opencode", False))
+            opencode_model = payload.get("opencode_model")
+            if opencode_model is not None:
+                opencode_model = str(opencode_model).strip() or None
 
             rec = recommend_model(
                 agent_type=agent_type,
@@ -4367,6 +6868,16 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 desktop_queue_busy=desktop_queue_busy,
                 current_desktop_share=current_share,
                 desktop_target_share=target_share,
+                opencode_available=opencode_available,
+                prefer_opencode=prefer_opencode,
+                opencode_queue_busy=opencode_queue_busy,
+                current_opencode_share=current_opencode_share,
+                opencode_target_share=opencode_target_share,
+                opencode_model=opencode_model,
+                opencode_monthly_spend=opencode_monthly_spend,
+                opencode_plan=opencode_plan,
+                opencode_quota_threshold=opencode_quota_threshold,
+                opencode_discovered_models=opencode_discovered_models,
             )
             rec["desktop_routing_context"] = {
                 "desktop_available": desktop_available,
@@ -4376,6 +6887,18 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 "eligible_tasks": share_metrics["eligible_tasks"],
                 "desktop_tasks": share_metrics["desktop_tasks"],
                 "detection_source": detection_source,
+            }
+            rec["opencode_routing_context"] = {
+                "opencode_available": opencode_available,
+                "opencode_queue_busy": opencode_queue_busy,
+                "current_opencode_share": current_opencode_share,
+                "target_opencode_share": opencode_target_share,
+                "eligible_tasks": opencode_share_metrics["eligible_tasks"],
+                "opencode_tasks": opencode_share_metrics["opencode_tasks"],
+                "detection_source": opencode_detection_source,
+                "opencode_plan": opencode_plan,
+                "opencode_quota_threshold": opencode_quota_threshold,
+                "opencode_max_concurrency": opencode_max_concurrency,
             }
             self._send_json(HTTPStatus.OK, rec)
             return
@@ -4404,6 +6927,15 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 desktop_available, _, target_share, detection_source = (
                     self._resolve_router_desktop_context(payload, budget_mode)
                 )
+                oc_ctx = self._resolve_router_opencode_context(payload, budget_mode)
+                opencode_available = oc_ctx["opencode_available"]
+                opencode_target_share = oc_ctx["opencode_target_share"]
+                opencode_detection_source = oc_ctx["detection_source"]
+                opencode_monthly_spend = oc_ctx["opencode_monthly_spend"]
+                opencode_plan = oc_ctx["opencode_plan"]
+                opencode_quota_threshold = oc_ctx["opencode_quota_threshold"]
+                opencode_max_concurrency = oc_ctx["opencode_max_concurrency"]
+                opencode_discovered_models = oc_ctx["opencode_discovered_models"]
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
@@ -4421,14 +6953,43 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             else:
                 existing_share = None
 
+            raw_oc_existing = payload.get("existing_opencode_share")
+            if raw_oc_existing is not None:
+                try:
+                    existing_opencode_share: float | None = max(0.0, min(1.0, float(raw_oc_existing)))
+                except (TypeError, ValueError):
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "existing_opencode_share must be a float in [0.0, 1.0]"})
+                    return
+            elif use_store_share:
+                ocm = GLOBAL_STORE.get_opencode_share_metrics(target_share=opencode_target_share)
+                existing_opencode_share = ocm["current_opencode_share"] if ocm["eligible_tasks"] > 0 else None
+            else:
+                existing_opencode_share = None
+
+            opencode_model = payload.get("opencode_model")
+            if opencode_model is not None:
+                opencode_model = str(opencode_model).strip() or None
+
             allocation_res = allocate_dag_models(
                 tasks=dag_tasks,
                 desktop_available=desktop_available,
                 desktop_target_share=target_share,
                 existing_desktop_share=existing_share,
                 budget_mode=budget_mode,
+                opencode_available=opencode_available,
+                opencode_target_share=opencode_target_share,
+                existing_opencode_share=existing_opencode_share,
+                opencode_model=opencode_model,
+                opencode_max_concurrency=opencode_max_concurrency,
+                opencode_monthly_spend=opencode_monthly_spend,
+                opencode_plan=opencode_plan,
+                opencode_quota_threshold=opencode_quota_threshold,
+                opencode_discovered_models=opencode_discovered_models,
             )
             allocation_res["detection_source"] = detection_source
+            allocation_res["opencode_detection_source"] = opencode_detection_source
+            allocation_res["opencode_plan"] = opencode_plan
+            allocation_res["opencode_max_concurrency"] = opencode_max_concurrency
             allocation_res["applied"] = apply_changes
             if apply_changes:
                 apply_info = GLOBAL_STORE.apply_dag_allocations(
@@ -4439,6 +7000,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 allocation_res["applied_task_ids"] = apply_info["applied_task_ids"]
                 allocation_res["skipped_task_ids"] = apply_info["skipped_task_ids"]
                 allocation_res["desktop_share"] = GLOBAL_STORE.get_desktop_share_metrics(target_share=target_share)
+                allocation_res["opencode_share"] = GLOBAL_STORE.get_opencode_share_metrics(target_share=opencode_target_share)
 
             self._send_json(HTTPStatus.OK, allocation_res)
             return
@@ -4528,6 +7090,7 @@ def run_server(port=DEFAULT_PORT, host=DEFAULT_HOST, db_path=None):
     except KeyboardInterrupt:
         print("\n[*] Shutting down server...")
     finally:
+        GLOBAL_STORE.shutdown_opencode_workers()
         server.server_close()
 
 
