@@ -227,10 +227,10 @@ def _recommend_api_model(
                 fallback = "gemini-4-carbon"
         elif budget in ("speed_first", "latency_sensitive"):
             if agent == "code-reviewer" or is_complex_builder:
-                model = "gemini-4-hydrogen"
+                model = "gemini-4-helium"
                 effort = "xhigh"
                 tier = "high_throughput"
-                rationale = "Rapid code review or multi-file build in speed-first mode dispatched to Gemini 4 Hydrogen (198 tok/s, xhigh)."
+                rationale = "Rapid code review or multi-file build in speed-first mode dispatched to Gemini 4 Helium (xhigh, >40% fewer output tokens)."
                 cost_tier = "$$$"
                 fallback = "gemini-4-neon"
             else:
@@ -239,7 +239,7 @@ def _recommend_api_model(
                 tier = "swe_frontier"
                 rationale = "Planning or specification in speed-first mode dispatched to Gemini 4 Neon with low/medium deliberation."
                 cost_tier = "$$$"
-                fallback = "gemini-4-hydrogen"
+                fallback = "gemini-4-helium"
         elif budget in ("cost_saving", "cost_first"):
             if agent == "orchestrator":
                 model = "gemini-4-neon"
@@ -247,12 +247,12 @@ def _recommend_api_model(
                 tier = "swe_frontier"
                 rationale = "Orchestrator leadership in cost-saving mode retained on Gemini 4 Neon (low effort) paired with worker offload."
                 cost_tier = "$$$"
-                fallback = "gemini-4-hydrogen"
+                fallback = "gemini-4-helium"
             else:
-                model = "gemini-4-hydrogen"
+                model = "gemini-4-helium"
                 effort = "xhigh" if agent in ("spec-engineer", "task-planner", "code-reviewer", "debugger") else "high"
                 tier = "high_throughput"
-                rationale = "Planning, spec, or review in cost-saving mode dispatched to Gemini 4 Hydrogen (high/xhigh, 50% lower token rate)."
+                rationale = "Planning, spec, or review in cost-saving mode dispatched to Gemini 4 Helium (high/xhigh, 50% lower token rate)."
                 cost_tier = "$$$"
                 fallback = "gemini-4-neon"
         else:
@@ -265,7 +265,7 @@ def _recommend_api_model(
                 "dispatched to Gemini 4 Neon (#1 Coding Agent, 65.2% Terminal-Bench, 2x Carbon speed)."
             )
             cost_tier = "$$$"
-            fallback = "gemini-4-hydrogen"
+            fallback = "gemini-4-helium"
 
         return _with_recommended_model({
             "model": model,
@@ -290,10 +290,10 @@ def _recommend_api_model(
     if is_micro_agent:
         if budget in ("speed_first", "latency_sensitive"):
             return _with_recommended_model({
-                "model": "gemini-4-hydrogen",
+                "model": "gemini-4-helium",
                 "reasoning_effort": "low",
                 "tier": "high_throughput",
-                "rationale": "Micro-tier simplification, docs, or observability in speed-first mode dispatched to Gemini 4 Hydrogen (low).",
+                "rationale": "Micro-tier simplification, docs, or observability in speed-first mode dispatched to Gemini 4 Helium (low).",
                 "estimated_cost_tier": "$$$",
                 "fallback_model": "gemini-3.8-flash",
             })
@@ -303,11 +303,11 @@ def _recommend_api_model(
             "tier": "cost_efficient",
             "rationale": "Docs, code simplification, or telemetry dispatched to Gemini 3.8 Flash (3.8-flash-lite default retired).",
             "estimated_cost_tier": "$",
-            "fallback_model": "gemini-4-hydrogen",
+            "fallback_model": "gemini-4-helium",
         })
 
     # =========================================================================
-    # RULE 4: BOUNDED HIGH-VELOCITY CODING, TESTING & SCOUTING (198 tok/s)
+    # RULE 4: BOUNDED HIGH-EFFICIENCY CODING, TESTING & SCOUTING (>40% FEWER TOKENS)
     # =========================================================================
     is_builder_or_tester = agent in (
         "builder",
@@ -326,7 +326,7 @@ def _recommend_api_model(
             tier = "cost_efficient"
             rationale = "Bounded code implementation or testing in cost-saving mode dispatched to Gemini 3.8 Flash."
             cost_tier = "$$"
-            fallback = "gemini-4-hydrogen"
+            fallback = "gemini-4-helium"
             cb_meta = None
         elif budget == "quality_first":
             model = "gemini-4-neon"
@@ -334,13 +334,13 @@ def _recommend_api_model(
             tier = "swe_frontier"
             rationale = "Bounded implementation or testing in quality-first mode upgraded to Gemini 4 Neon (high)."
             cost_tier = "$$$"
-            fallback = "gemini-4-hydrogen"
+            fallback = "gemini-4-helium"
             cb_meta = None
         elif budget in ("speed_first", "latency_sensitive"):
-            model = "gemini-4-hydrogen"
+            model = "gemini-4-helium"
             effort = "low" if is_scout else ("xhigh" if comp == "medium" else "high")
             tier = "high_throughput"
-            rationale = "High-velocity implementation, testing, or scouting in speed-first mode dispatched to Gemini 4 Hydrogen (198 tok/s)."
+            rationale = "High-velocity implementation, testing, or scouting in speed-first mode dispatched to Gemini 4 Helium (>40% fewer output tokens, up to 2x faster)."
             cost_tier = "$$$"
             fallback = "gemini-3.8-flash"
             cb_meta = {
@@ -353,11 +353,11 @@ def _recommend_api_model(
                 "status": "active",
             }
         else:
-            # Default / balanced -> GEMINI-4-HYDROGEN
-            model = "gemini-4-hydrogen"
+            # Default / balanced -> GEMINI-4-HELIUM
+            model = "gemini-4-helium"
             effort = "low" if is_scout else ("high" if comp == "medium" else "medium")
             tier = "high_throughput"
-            rationale = "Bounded code implementation, testing, or reconnaissance dispatched to Gemini 4 Hydrogen for 2.5x speed and 198 tok/s throughput."
+            rationale = "Bounded code implementation, testing, or reconnaissance dispatched to Gemini 4 Helium (>40% fewer output tokens, up to 2x faster coding loops)."
             cost_tier = "$$$"
             fallback = "gemini-3.8-flash"
             cb_meta = {
@@ -387,10 +387,10 @@ def _recommend_api_model(
     # =========================================================================
     if budget in ("speed_first", "latency_sensitive"):
         return _with_recommended_model({
-            "model": "gemini-4-hydrogen",
+            "model": "gemini-4-helium",
             "reasoning_effort": "low",
             "tier": "high_throughput",
-            "rationale": "Low-complexity task in speed-first mode dispatched to Gemini 4 Hydrogen (low).",
+            "rationale": "Low-complexity task in speed-first mode dispatched to Gemini 4 Helium (low).",
             "estimated_cost_tier": "$$$",
             "fallback_model": "gemini-3.8-flash",
         })
@@ -400,7 +400,7 @@ def _recommend_api_model(
         "tier": "cost_efficient",
         "rationale": "Low-complexity telemetry, doc formatting, or micro task dispatched to Gemini 3.8 Flash.",
         "estimated_cost_tier": "$",
-        "fallback_model": "gemini-4-hydrogen",
+        "fallback_model": "gemini-4-helium",
     })
 
 
@@ -425,7 +425,7 @@ def recommend_model(
     Supports budget_mode: 'balanced', 'speed_first', 'latency_sensitive',
     'quality_first', 'cost_saving', 'hybrid_desktop', 'offload_heavy_to_desktop', 'api_only'.
     Supports retry_count for 3-Stage SWE Fast-Retry & Escalation Circuit Breaker:
-      - Stage 1 (retry_count == 1): gemini-4-hydrogen (xhigh)
+      - Stage 1 (retry_count == 1): gemini-4-helium (xhigh)
       - Stage 2 (retry_count == 2): gemini-4-neon (high)
       - Stage 3 (retry_count >= 3): gemini-4-carbon (high)
     """
@@ -459,7 +459,7 @@ def recommend_model(
 
     # =========================================================================
     # RULE 2: 3-STAGE SWE CIRCUIT BREAKER ESCALATION
-    # Stage 1 (retry_count == 1): Fast self-heal on Hydrogen (xhigh)
+    # Stage 1 (retry_count == 1): Fast self-heal on Helium (xhigh)
     # Stage 2 (retry_count == 2): SWE Escalation to Gemini 4 Neon (high)
     # Stage 3 (retry_count >= 3): Apex Escalation to Gemini 4 Carbon (high)
     # =========================================================================
@@ -495,7 +495,7 @@ def recommend_model(
                 "reasoning_effort": "high",
                 "tier": "swe_frontier",
                 "rationale": (
-                    "Circuit breaker Stage 2 tripped after 2 failed attempts on Gemini 4 Hydrogen. "
+                    "Circuit breaker Stage 2 tripped after 2 failed attempts on Gemini 4 Helium. "
                     "Auto-escalated to Gemini 4 Neon (high effort — #1 Coding Agent at 2x Carbon speed)."
                 ),
                 "estimated_cost_tier": "$$$",
@@ -505,7 +505,7 @@ def recommend_model(
                     "stage": 2,
                     "retries": retries,
                     "retry_count": retries,
-                    "escalated_from": "gemini-4-hydrogen",
+                    "escalated_from": "gemini-4-helium",
                     "escalated_to": "gemini-4-neon",
                     "escalate_to": "gemini-4-carbon",
                     "escalate_effort": "high",
@@ -517,11 +517,11 @@ def recommend_model(
         return {
             "status": "ok",
             "recommendation": _with_recommended_model({
-                "model": "gemini-4-hydrogen",
+                "model": "gemini-4-helium",
                 "reasoning_effort": "xhigh",
                 "tier": "high_throughput",
                 "rationale": (
-                    "Circuit breaker Stage 1 self-heal (retry #1): elevated to Gemini 4 Hydrogen (xhigh) "
+                    "Circuit breaker Stage 1 self-heal (retry #1): elevated to Gemini 4 Helium (xhigh) "
                     "before Stage 2 Gemini 4 Neon escalation."
                 ),
                 "estimated_cost_tier": "$$$",
@@ -661,7 +661,7 @@ def _desktop_priority_score(
     model_weights = {
         "gemini-4-carbon": 400,
         "gemini-4-neon": 360,
-        "gemini-4-hydrogen": 200,
+        "gemini-4-helium": 200,
         "gemini-3.8-flash": 60,
     }
     comp_weights = {"high": 120, "medium": 60, "low": 20}
@@ -699,7 +699,7 @@ def allocate_dag_models(
 ) -> dict[str, Any]:
     """
     Batch DAG Fleet Allocator distributing tasks across Gemini Desktop App (~60% target)
-    and API models (Neon / Hydrogen / Carbon / Flash) while enforcing:
+    and API models (Neon / Helium / Carbon / Flash) while enforcing:
       1. Rule 1 Security Guardrail (Carbon high) & Rule 2 Circuit Breaker.
       2. Parallel Fan-Out Concurrency Constraint: at most 1 task per shared parallel_group
          is routed to gemini-desktop-app so the single-window GUI mutex never serializes a wave.

@@ -12,15 +12,15 @@ Thay vì nạp toàn bộ lịch sử chat hàng nghìn dòng vào từng subage
 3. **Định Tuyến Model Bảng Tuần Hoàn Tối Ưu SWE (Gemini 4 Neon Fleet Routing):**
    - ✦ **Tier 1: Gemini 4 Carbon** (`gemini-4-carbon`, `reasoning_effort: high`): Khóa chặt cho Stage 6 (Kiểm toán bảo mật chuyên sâu OWASP/Auth/Crypto/CVE/Migration), các Spec có `has_security_impact=True` / `complexity="critical"`, và Circuit Breaker Stage 3 (`retry_count >= 3`). Giá: $2.00 / $10.00 / $0.50 *(tăng lên $4/$20 từ 01/12/2026)*.
    - ⚡✦ **Tier 1.5 / 2: Gemini 4 Neon** (`gemini-4-neon` / `gemini-pro-orchestrator-neon`, `reasoning_effort: low/medium/high/xhigh` - MỚI): Nguyên tố #10 — Coding Agent Index #1 (`58.64`), Intelligence `61`, tốc độ `~105 tok/s` (gấp 2x Carbon). Đảm nhận `orchestrator`, Stage 2 (`task-planner`), Stage 5 (`code-reviewer`), Stage 1 phi bảo mật (`spec-engineer`), `debugger`, `performance-auditor`, `builder` đa file (`>= 4` files), và Circuit Breaker Stage 2 (`retry_count == 2`) với chi phí/tác vụ thấp hơn ~32% so với Carbon. Giá: **$3.00 / $15.00 / $0.15** (tiết kiệm 95% cache). *(Lưu ý: `gemini-4-argon` đã nghỉ hưu và được ánh xạ alias sang `gemini-4-neon` để tương thích DB lịch sử).*
-   - ⚡ **Tier 3: Gemini 4 Hydrogen** (`gemini-4-hydrogen`, `reasoning_effort: low/medium/high/xhigh`): Đôi tay tốc độ cao (**198 tok/s**, nhanh gấp ~2x Neon, tránh TTFT ~40s) ghép đôi cùng `Orchestrator (Neon)` (tiết kiệm ~24% quota) cho Stage 3 (`builder <= 3` files), Stage 4 (`test-engineer`), và `scout`. Giá: $1.50 / $7.50 / $0.075 (tiết kiệm 95% cache).
+   - ⚡ **Tier 3: Gemini 4 Helium** (`gemini-4-helium`, `reasoning_effort: low/medium/high/xhigh`): Workhorse tiết kiệm token, hiệu suất cao — **giảm >40% output tokens** — kết hợp đôi tay tốc độ cao (**198 tok/s**, nhanh gấp ~2x Neon, tránh TTFT ~40s) ghép đôi cùng `Orchestrator (Neon)` (tiết kiệm ~24% quota) cho Stage 3 (`builder <= 3` files), Stage 4 (`test-engineer`), và `scout`. Giá: $1.50 / $7.50 / $0.075 (tiết kiệm 95% cache). *(Legacy `gemini-4-hydrogen` được ánh xạ alias sang `gemini-4-helium`.)*
    - ⚡ **Tier 4: Gemini 3.8 Flash** (`gemini-3.8-flash`, `low`): Mặc định hiện hành cho `cost_saving`, scaffolding, `doc-generator`, `code-simplifier`, và telemetry/linting (thay thế `gemini-3.8-flash-lite` không có trong runtime thực tế). Giá live: $0.75 / $3.75 / $0.075.
    - 🖥️ **Mô Hình Ngang Hàng Có Điều Kiện 60% (`gemini-desktop-app` — MỚI)**: Cầu nối Gemini Desktop App cục bộ (`macos_ax` / `windows_uia` / `linux_pwa` / `mock`) điều phối qua **Cổng Kiểm Tra Tiền Khởi Động (`desktop-doctor` / `GET /api/desktop/status`)**:
-     - **Khi Gemini Desktop App ĐÃ cài đặt & sẵn sàng (`ready == true` trên macOS hoặc Windows)**: `gemini-desktop-app` hoạt động như **mô hình ngang hàng hạng nhất** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` lần chuyển focus, `$0.00` chi phí token API AGY) được ưu tiên cho **~60% tổng khối lượng SWE** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`): các giai đoạn nặng tuần tự (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `doc-generator`) + **tối đa 1 builder nặng cho mỗi `parallel_group`** (đảm bảo khóa FIFO một cửa sổ của `Gemini.app` KHÔNG BAO GIỜ chặn Fan-Out song song!). Phần **~40% còn lại** chạy đồng thời trên AGY API (`gemini-4-hydrogen` `198 tok/s` cho các builder/tester/scout song song còn lại, `gemini-4-neon` tiếp nhận tràn tải khi hàng đợi Desktop bận, và `gemini-4-carbon` `high` khóa chặt Rule 1 Security Audits).
-     - **Khi Gemini Desktop App CHƯA cài đặt hoặc CHƯA sẵn sàng (`ready == false`, ví dụ thiếu app hoặc màn hình đang khóa)** — hoặc truyền `--no-desktop` / `--api-only`: Tự động chuyển về **100% đội hình API thuần (`Gemini 4 Neon` + `Gemini 4 Hydrogen` + `Gemini 4 Carbon` + `Gemini 3.8 Flash`)** như trước đây!
+     - **Khi Gemini Desktop App ĐÃ cài đặt & sẵn sàng (`ready == true` trên macOS hoặc Windows)**: `gemini-desktop-app` hoạt động như **mô hình ngang hàng hạng nhất** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` lần chuyển focus, `$0.00` chi phí token API AGY) được ưu tiên cho **~60% tổng khối lượng SWE** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`): các giai đoạn nặng tuần tự (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `doc-generator`) + **tối đa 1 builder nặng cho mỗi `parallel_group`** (đảm bảo khóa FIFO một cửa sổ của `Gemini.app` KHÔNG BAO GIỜ chặn Fan-Out song song!). Phần **~40% còn lại** chạy đồng thời trên AGY API (`gemini-4-helium` `198 tok/s` cho các builder/tester/scout song song còn lại, `gemini-4-neon` tiếp nhận tràn tải khi hàng đợi Desktop bận, và `gemini-4-carbon` `high` khóa chặt Rule 1 Security Audits).
+     - **Khi Gemini Desktop App CHƯA cài đặt hoặc CHƯA sẵn sàng (`ready == false`, ví dụ thiếu app hoặc màn hình đang khóa)** — hoặc truyền `--no-desktop` / `--api-only`: Tự động chuyển về **100% đội hình API thuần (`Gemini 4 Neon` + `Gemini 4 Helium` + `Gemini 4 Carbon` + `Gemini 3.8 Flash`)** như trước đây!
      - Mặc định chạy **Thực Thi Nền Im Lặng (`--background`, `background=True`) — 0 lần nhảy app (`0` focus switches)**: trên macOS mở/duy trì `OmnichatWindow` với `AXHidden=True` qua `AXMenuBar -> File -> Open App` (`0` `AXFrontmost`), dùng daemon-thread `AXPress` chọn `Folders` (`0` `CGEvent`), ghi trực tiếp `AXValue` + bấm gửi `AXPress` (`0` gõ phím, `0` chạm clipboard), theo dõi thụ động `OmnichatWindow` & `~/Library/Caches/com.google.GeminiMacOS/Logs/diagnostic*.log` (`removeStreamingConversation()` / `agentModeTask: ended` + debounce chống nhảy khi chuyển tool turn), và trích xuất nguyên văn `AXStaticText.AXDescription`; trên Windows dùng thuần `.NET UIAutomation` (`ValuePattern` + `InvokePattern` + `TextPattern`) với `-WindowStyle Minimized` (`0` `SetForegroundWindow`, `0` `SendKeys`, `0` `Clipboard`). Mặc định dùng **`Task` mode (`--mode task`)** gắn trực tiếp thư mục dự án (`--workspace <path>`, mặc định `os.getcwd()`) qua `Folders` (`ConnectedFolderNSMenu`) để đọc/xử lý file theo đường dẫn tương đối (`allow_edits=False` cho phân tích chỉ đọc, `allow_edits=True` cho tối đa 1 builder nặng/nhóm; chỉ cần `--allow-foreground` đúng 1 lần khi đăng ký thư mục mới chưa có bookmark qua `NSOpenPanel` `Add new folder…`), hoặc chuyển `--mode chat` cho prompt độc lập. Kiểm toán bảo mật luôn khóa chặt trên `gemini-4-carbon`.
 4. **Mô Hình "Fast Hands, Deep Brain" & 3-Stage Fast-Retry Circuit Breaker:**
-   - Hydrogen trinh sát và viết code phạm vi gọn (`<= 3` files) ở 198 tok/s; **Gemini 4 Neon** định hình kiến trúc, spec, review 5 trục và refactor đa file (`>= 4` files); **Gemini 4 Carbon** chốt chặn an ninh mạng tối cao.
-   - Cơ chế tự phục hồi 3 tầng: Stage 1 (`retry_count == 1`) Hydrogen tự sửa 1 lượt với mức tư duy tối đa `xhigh`; Stage 2 (`retry_count == 2`) leo thang lên **Gemini 4 Neon** (`high`/`xhigh`); Stage 3 (`retry_count >= 3` hoặc chạm bảo mật) ngắt mạch cứng lên **Gemini 4 Carbon** (`high` effort).
+   - Helium trinh sát và viết code phạm vi gọn (`<= 3` files) ở 198 tok/s; **Gemini 4 Neon** định hình kiến trúc, spec, review 5 trục và refactor đa file (`>= 4` files); **Gemini 4 Carbon** chốt chặn an ninh mạng tối cao.
+   - Cơ chế tự phục hồi 3 tầng: Stage 1 (`retry_count == 1`) Helium tự sửa 1 lượt với mức tư duy tối đa `xhigh`; Stage 2 (`retry_count == 2`) leo thang lên **Gemini 4 Neon** (`high`/`xhigh`); Stage 3 (`retry_count >= 3` hoặc chạm bảo mật) ngắt mạch cứng lên **Gemini 4 Carbon** (`high` effort).
 5. **Phân Tách Phạm Vi File Tuyệt Đối (Decoupled File Scope Invariant):** Các worker thực thi song song trong Stage 3 chỉ được phép chỉnh sửa các file thuộc phạm vi được giao, tuyệt đối không ghi đè lên file của worker khác.
 
 ---
@@ -34,15 +34,15 @@ flowchart TD
     
     S2 -->|Task DAG & Boundaries| Ready{DAG Ready-Queue\nGET /api/dag/ready}
     
-    Ready -->|Fan-Out BUILD-PARALLEL <=3f| S3A[Stage 3A: Worker Frontend\nModel: Gemini 4 Hydrogen\n198 tok/sec]
-    Ready -->|Fan-Out BUILD-PARALLEL <=3f| S3B[Stage 3B: Worker Backend\nModel: Gemini 4 Hydrogen\n198 tok/sec]
+    Ready -->|Fan-Out BUILD-PARALLEL <=3f| S3A[Stage 3A: Worker Frontend\nModel: Gemini 4 Helium\n198 tok/sec]
+    Ready -->|Fan-Out BUILD-PARALLEL <=3f| S3B[Stage 3B: Worker Backend\nModel: Gemini 4 Helium\n198 tok/sec]
     Ready -->|Refactor >=4f| S3C[Stage 3C: Worker Multi-File\nModel: Gemini 4 Neon\n~105 tok/sec]
     
     S3A --> Sync{Barrier Sync\nFan-In}
     S3B --> Sync
     S3C --> Sync
     
-    Sync -->|Mã nguồn + Gherkin AC| S4[Stage 4: workflow-test\nModel: Gemini 4 Hydrogen\nEffort: medium/xhigh]
+    Sync -->|Mã nguồn + Gherkin AC| S4[Stage 4: workflow-test\nModel: Gemini 4 Helium\nEffort: medium/xhigh]
     
     S4 -->|Tests Pass 100%| S5[Stage 5: workflow-review\nModel: Gemini 4 Neon\nEffort: high]
     S4 -.->|Retry == 2 / CB Stage 2| SCB2[Circuit Breaker Stage 2\nModel: Gemini 4 Neon\nEffort: high/xhigh]
@@ -64,7 +64,7 @@ Mỗi dự án sau khi chạy `./install.sh` sẽ duy trì cấu trúc tài li�
 docs/
 ├── specs/       # Nơi lưu trữ tài liệu đặc tả (Output Stage 1 - Gemini 4 Neon / Carbon nếu bảo mật)
 ├── plans/       # Nơi lưu trữ kiến trúc kỹ thuật & Task DAG (Output Stage 2 - Gemini 4 Neon)
-├── reports/     # Nơi lưu trữ kết quả kiểm thử tự động JSON (Output Stage 4 - Gemini 4 Hydrogen)
+├── reports/     # Nơi lưu trữ kết quả kiểm thử tự động JSON (Output Stage 4 - Gemini 4 Helium)
 │   └── desktop_worker/  # Báo cáo phân tích chỉ đọc từ Gemini Desktop App Worker ({job_id}.md)
 ├── reviews/     # Nơi lưu trữ biên bản nghiệm thu code review (Output Stage 5 - Gemini 4 Neon)
 └── security/    # Nơi lưu trữ báo cáo quét bảo mật OWASP (Output Stage 6 - Gemini 4 Carbon)
@@ -78,8 +78,8 @@ docs/
 | :---: | :--- | :--- | :---: | :---: | :--- |
 | **Stage 1** | `/workflow-spec` | `spec-engineer` | ⚡✦ **Gemini 4 Neon** *(✦ Carbon nếu bảo mật)* | `high` | `docs/specs/{feature_id}.spec.md` |
 | **Stage 2** | `/workflow-plan` | `task-planner` | ⚡✦ **Gemini 4 Neon** | `medium` / `high` | `docs/plans/{feature_id}.plan.md` |
-| **Stage 3** | `/workflow-build` | `builder` (1..N) | ⚡ **Hydrogen** (`<=3` files) / ⚡✦ **Neon** (`>=4` files) | `medium` / `high` / `xhigh` | Mã nguồn trên các file tách biệt (`198` / `~105` tok/s) |
-| **Stage 4** | `/workflow-test` | `test-engineer` | ⚡ **Gemini 4 Hydrogen** | `medium` (`xhigh` retry 1) | `docs/reports/test_report.json` |
+| **Stage 3** | `/workflow-build` | `builder` (1..N) | ⚡ **Helium** (`<=3` files) / ⚡✦ **Neon** (`>=4` files) | `medium` / `high` / `xhigh` | Mã nguồn trên các file tách biệt (`198` / `~105` tok/s) |
+| **Stage 4** | `/workflow-test` | `test-engineer` | ⚡ **Gemini 4 Helium** | `medium` (`xhigh` retry 1) | `docs/reports/test_report.json` |
 | **Stage 5** | `/workflow-review` | `code-reviewer` | ⚡✦ **Gemini 4 Neon** | `high` | `docs/reviews/review_signoff.md` |
 | **Stage 6** | `/workflow-security`| `security-auditor`| ✦ **Gemini 4 Carbon** | `high` | `docs/security/security_audit.md` |
 
@@ -93,8 +93,8 @@ Trong khung chat của Antigravity CLI, bạn chỉ cần gõ `/`:
 - `/workflow-pipeline`: Chạy pipeline liên hoàn xuyên suốt từ Spec đến Security.
 - `/workflow-spec`: Chỉ định agent làm rõ yêu cầu thành spec với **Gemini 4 Neon** (hoặc **Gemini 4 Carbon** nếu có yếu tố bảo mật/critical).
 - `/workflow-plan`: Lập kế hoạch kiến trúc và chia task song song với **Gemini 4 Neon**.
-- `/workflow-build`: Cho phép các worker implement code song song trên **Gemini 4 Hydrogen** (`<= 3` files, 198 tok/s) hoặc **Gemini 4 Neon** (`>= 4` files).
-- `/workflow-test`: Chạy bộ test kiểm thử tự động với **Gemini 4 Hydrogen**.
+- `/workflow-build`: Cho phép các worker implement code song song trên **Gemini 4 Helium** (`<= 3` files, 198 tok/s) hoặc **Gemini 4 Neon** (`>= 4` files).
+- `/workflow-test`: Chạy bộ test kiểm thử tự động với **Gemini 4 Helium**.
 - `/workflow-review`: Thực hiện review 5 trục chất lượng với **Gemini 4 Neon**.
 - `/workflow-security`: Thực hiện quét bảo mật sâu với **Gemini 4 Carbon**.
 
@@ -116,11 +116,11 @@ python3 packages/orchestrator/client.py recommend \
 # 2. Khám phá các task đã sẵn sàng chạy trong DAG
 python3 packages/orchestrator/client.py next-ready
 
-# 3. Cập nhật task kèm theo model Gemini 4 Hydrogen và mức tư duy xhigh
+# 3. Cập nhật task kèm theo model Gemini 4 Helium và mức tư duy xhigh
 python3 packages/orchestrator/client.py update \
   --task BUILD-01 \
   --agent builder \
-  --model gemini-4-hydrogen \
+  --model gemini-4-helium \
   --reasoning-effort high \
   --status running \
   --progress 20 \
@@ -131,7 +131,7 @@ python3 packages/orchestrator/client.py update \
 python3 packages/orchestrator/client.py update \
   --task BUILD-01 \
   --agent builder \
-  --model gemini-4-hydrogen \
+  --model gemini-4-helium \
   --status completed \
   --progress 100 \
   --input-tokens 24000 \

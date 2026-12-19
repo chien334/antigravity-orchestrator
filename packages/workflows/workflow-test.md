@@ -1,16 +1,17 @@
 ---
 name: workflow-test
-description: Stage 4 Testing Workflow - Implement tests matching acceptance criteria from docs/specs/{feature_id}.spec.md using Gemini 4 Hydrogen and produce docs/reports/test_report.json
+description: Stage 4 Testing Workflow - Implement tests matching acceptance criteria from docs/specs/{feature_id}.spec.md using Gemini 4 Helium and produce docs/reports/test_report.json
 ---
 
 # Stage 4: Automated Verification & Testing Workflow
 
 ## 1. Objective & Persona
 - **Persona**: `test-engineer`
-- **Channel & Model Engine**: ⚡ **Channel B — Gemini 4 Hydrogen** (`invoke_subagent(Model="flash")`, `--model gemini-4-hydrogen`, `reasoning_effort: medium | high`)  
-  *High-throughput test authoring and sandbox test execution (198 tok/s, ~2x faster than Neon) with 95% cache savings ($0.075 / 1M cache tokens).*  
+- **Channel & Model Engine**: ⚡ **Channel B — Gemini 4 Helium** (`invoke_subagent(Model="flash")`, `--model gemini-4-helium`, `reasoning_effort: medium | high`)  
+  *Token-saving high-efficiency workhorse: >40% fewer output tokens at $1.50 / $7.50 / $0.075, with high-throughput test authoring and sandbox test execution (198 tok/s, ~2x faster than Neon) and 95% cache savings ($0.075 / 1M cache tokens).*  
+  *(Legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.)*  
   *(Fallback to ⚡ **Gemini 3.8 Flash** (`Model="flash"`, `low`) in `cost_saving` mode; **Gemini 4 Neon** (`Model="pro"`, `medium`) in `quality_first` mode).*  
-  *(**3-Stage Fast-Retry Circuit Breaker**: Retries never offload to Desktop. At `retry_count == 1`, allow 1 fast self-healing turn on Hydrogen (`Model="flash"`, `effort: xhigh`). At `retry_count == 2`, escalate to ⚡✦ **Gemini 4 Neon** (`Model="pro"`, `high` or `xhigh`). If regressions persist at `retry_count >= 3` or implicate security boundaries, trip hard to `debugger` on ✦ **Gemini 4 Carbon** (`Model="pro"`, `effort: high`).)*
+  *(**3-Stage Fast-Retry Circuit Breaker**: Retries never offload to Desktop. At `retry_count == 1`, allow 1 fast self-healing turn on Helium (`Model="flash"`, `effort: xhigh`). At `retry_count == 2`, escalate to ⚡✦ **Gemini 4 Neon** (`Model="pro"`, `high` or `xhigh`). If regressions persist at `retry_count >= 3` or implicate security boundaries, trip hard to `debugger` on ✦ **Gemini 4 Carbon** (`Model="pro"`, `effort: high`).)*
 - **Primary Skill**: `test-driven-development`
 
 ---
@@ -30,7 +31,7 @@ description: Stage 4 Testing Workflow - Implement tests matching acceptance crit
    python3 ~/.gemini/tools/orchestrator/client.py update \
      --task "TEST-{FEATURE}" \
      --agent "test-engineer" \
-     --model "gemini-4-hydrogen" \
+     --model "gemini-4-helium" \
      --effort "medium" \
      --complexity "medium" \
      --status "running" \
@@ -44,7 +45,7 @@ description: Stage 4 Testing Workflow - Implement tests matching acceptance crit
 3. **Execute Test Suite & 3-Stage Fast-Retry Circuit Breaker**:
    - Run tests and capture machine-readable output.
    - If tests fail:
-     * **Stage 1 (`retry_count == 1`)**: Fast self-healing retry turn on `gemini-4-hydrogen` with elevated reasoning (`--effort xhigh`).
+     * **Stage 1 (`retry_count == 1`)**: Fast self-healing retry turn on `gemini-4-helium` with elevated reasoning (`--effort xhigh`).
      * **Stage 2 (`retry_count == 2`)**: Escalate to `debugger` / fixer on **Gemini 4 Neon** (`--model gemini-4-neon --effort high`, or `xhigh` if `complexity == "high"`).
      * **Stage 3 (`retry_count >= 3` or security impact)**: Trip circuit breaker hard! Escalate to `debugger` with **Gemini 4 Carbon** (`--model gemini-4-carbon --effort high`) for final frontier failure isolation.
    - All tests must achieve 100% pass rate before advancing.
@@ -54,7 +55,7 @@ description: Stage 4 Testing Workflow - Implement tests matching acceptance crit
    python3 ~/.gemini/tools/orchestrator/client.py update \
      --task "TEST-{FEATURE}" \
      --agent "test-engineer" \
-     --model "gemini-4-hydrogen" \
+     --model "gemini-4-helium" \
      --effort "medium" \
      --status "completed" \
      --progress 100 \
@@ -62,7 +63,7 @@ description: Stage 4 Testing Workflow - Implement tests matching acceptance crit
      --output-tokens {OUT_TOK} \
      --cache-tokens {CACHE_TOK} \
      --scope "docs/reports/test_report.json" \
-     --notes "All tests passed with 100% success rate on Gemini 4 Hydrogen"
+     --notes "All tests passed with 100% success rate on Gemini 4 Helium"
    ```
 
 ---
@@ -75,7 +76,7 @@ Save to: `docs/reports/test_report.json`
   "feature_id": "{feature_id}",
   "timestamp": "{ISO_8601_TIMESTAMP}",
   "tester": "test-engineer",
-  "engine": "gemini-4-hydrogen",
+  "engine": "gemini-4-helium",
   "summary": {
     "total_tests": 12,
     "passed": 12,

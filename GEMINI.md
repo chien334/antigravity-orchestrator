@@ -33,10 +33,10 @@ Whenever operating in an orchestration, feature request, debugging, or migration
        - Read-only synthesis (omit `--allow-edits`): `python3 ~/.gemini/tools/orchestrator/client.py desktop-ask --task <ID> --agent <ROLE> --workspace . --prompt "<BOUNDED_PROMPT>"`
        - Mutating heavy builder/non-critical debugger (max **1** per `parallel_group`): pass `--allow-edits`.
      - **Channel B (`AGY Subagents`, ~40% tasks, launched concurrently in the same turn)**:
-       - Sibling parallel `builder` (`<=3` files), `test-engineer`, `scout` -> `invoke_subagent(Model="flash")` (**Gemini 4 Hydrogen** / **3.8 Flash**).
+       - Sibling parallel `builder` (`<=3` files), `test-engineer`, `scout` -> `invoke_subagent(Model="flash")` (**Gemini 4 Helium** / **3.8 Flash**).
        - **Rule 1 Security Audits** (`security-auditor`, `has_security_impact`, `critical` complexity) & Circuit Breaker Stage 2/3 -> `invoke_subagent(Model="pro")` (or `"inherit"`).
    - **When `preflight` outputs `EXECUTION_MODE: API_ONLY_100` (`desktop_ready == false`)**:
-     - Dispatch **100%** of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon roles; `Model="flash"` for Hydrogen/Flash roles).
+     - Dispatch **100%** of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon roles; `Model="flash"` for Helium/Flash roles).
    - Report current workflow stage and Dual-Channel dispatch plan concisely to the user, then yield turn immediately. DO NOT poll or sleep; reactive wakeups trigger the next handoff.
 
 5. **Context Minimization & Bidirectional Signaling**:
@@ -48,13 +48,14 @@ Whenever operating in an orchestration, feature request, debugging, or migration
 ## 2. Dual-Channel Persona Routing (1-Agent = 1-Skill)
 - **`spec-engineer`**: Channel A `desktop-ask` (`allow_edits=False`) when `HYBRID_60_DESKTOP`; `invoke_subagent(Model="pro")` (`gemini-4-neon`) in `API_ONLY_100`; `gemini-4-carbon` (`pro`) if `critical`/security.
 - **`task-planner`**: Channel A `desktop-ask` (`allow_edits=False`) when `HYBRID_60_DESKTOP`; `invoke_subagent(Model="pro")` (`gemini-4-neon`) in `API_ONLY_100`.
-- **`builder`**: Max 1 heavy slice/wave on Channel A `desktop-ask --allow-edits`; sibling bounded slices (`<=3` files) concurrently on Channel B `invoke_subagent(Model="flash")` (`gemini-4-hydrogen`); additional `>=4`-file slices on `Model="pro"` (`gemini-4-neon`).
+- **`builder`**: Max 1 heavy slice/wave on Channel A `desktop-ask --allow-edits`; sibling bounded slices (`<=3` files) concurrently on Channel B `invoke_subagent(Model="flash")` (`gemini-4-helium`); additional `>=4`-file slices on `Model="pro"` (`gemini-4-neon`).
 - **`debugger`**: Channel A `desktop-ask --allow-edits` if non-critical and `HYBRID_60_DESKTOP`; `invoke_subagent(Model="pro")` (`gemini-4-neon` / `gemini-4-carbon`) if critical/security or `API_ONLY_100`.
-- **`test-engineer`**: Channel B `invoke_subagent(Model="flash")` (`gemini-4-hydrogen`).
+- **`test-engineer`**: Channel B `invoke_subagent(Model="flash")` (`gemini-4-helium`).
 - **`code-reviewer`**: Channel A `desktop-ask` (`allow_edits=False`) when `HYBRID_60_DESKTOP` & non-security; `invoke_subagent(Model="pro")` (`gemini-4-neon`) otherwise.
 - **`security-auditor`**: **ALWAYS Channel B `invoke_subagent(Model="pro")` (`gemini-4-carbon`, Rule 1 locked)**.
 - **`performance-auditor` / `doc-generator`**: Channel A `desktop-ask` when `HYBRID_60_DESKTOP`; `invoke_subagent` (`pro`/`flash`) in `API_ONLY_100`.
-- **`code-simplifier` / `scout`**: Channel B `invoke_subagent(Model="flash")` (`gemini-3.8-flash` / `gemini-4-hydrogen`).
+- **`code-simplifier` / `scout`**: Channel B `invoke_subagent(Model="flash")` (`gemini-3.8-flash` / `gemini-4-helium`).
+- **Gemini 4 Helium (`gemini-4-helium`)**: Token-saving high-efficiency workhorse for all Channel B `Model="flash"` roles — **>40% fewer output tokens** at $1.50 / $7.50 / $0.075. Legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.
 
 ## 3. Telemetry & Observability
 - Sync all task state and Dual-Channel dispatches to `http://localhost:8484` via `~/.gemini/tools/orchestrator/client.py` (or `tools/orchestrator/client.py`).

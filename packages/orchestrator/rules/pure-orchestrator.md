@@ -18,7 +18,7 @@ The **Main Orchestrator Agent** operates strictly as an Executive Coordinator an
      - **Channel A (`gemini-desktop-app`, ~60%)**: Dispatch via `run_command` (`WaitMsBeforeAsync: 500`) calling `python3 ~/.gemini/tools/orchestrator/client.py desktop-ask --task <ID> --agent <ROLE> --workspace . [--allow-edits] --prompt "..."` (max 1 task per `parallel_group`).
      - **Channel B (`AGY Subagents`, ~40%)**: Concurrently in the same turn, dispatch sibling parallel builders/testers/scouts via `invoke_subagent(Model="flash")` and Rule 1 security audits (`security-auditor`, `has_security_impact`, `critical` complexity) + Circuit Breaker Stage 2/3 via `invoke_subagent(Model="pro")`.
    - **When `preflight` reports `EXECUTION_MODE: API_ONLY_100` (`desktop_ready == false`)**:
-     - Dispatch 100% of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon roles, `Model="flash"` for Hydrogen/Flash roles).
+     - Dispatch 100% of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon roles, `Model="flash"` for Helium/Flash roles). *(Gemini 4 Helium is the token-saving high-efficiency workhorse — >40% fewer output tokens at $1.50 / $7.50 / $0.075; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.)*
    - **End Turn Immediately**: Yield turn after launching Channel A + Channel B workers. Never poll or sleep; Reactive Wakeup resumes execution when tasks finish.
 
 3. **Subagent Execution & Reporting Responsibility**:

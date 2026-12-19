@@ -32,7 +32,7 @@ description: Stage 1 Spec Workflow - Dual-Channel requirements analysis producin
 - **Source**: User request, bug description, or feature brief.
 - **Context Provided**:
   * Functional goals and business constraints.
-  * Codebase pointers gathered via fast `gemini-4-hydrogen` scouts (`invoke_subagent(Model="flash")`) under the **Scout-Then-Architect** pattern (or mounted directly in `Gemini.app` Task mode via `--workspace .`).
+  * Codebase pointers gathered via fast `gemini-4-helium` scouts (`invoke_subagent(Model="flash")`) under the **Scout-Then-Architect** pattern (or mounted directly in `Gemini.app` Task mode via `--workspace .`). Helium is the token-saving high-efficiency workhorse (>40% fewer output tokens at $1.50 / $7.50 / $0.075); legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.
 
 ---
 

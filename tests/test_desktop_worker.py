@@ -2660,7 +2660,7 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
         self.assertTrue(is_external_worker("gemini-desktop-app"))
         self.assertTrue(is_external_worker("desktop"))
         self.assertTrue(is_external_worker("gui-worker"))
-        self.assertFalse(is_external_worker("gemini-4-hydrogen"))
+        self.assertFalse(is_external_worker("gemini-4-helium"))
 
         self.assertEqual(normalize_model_name("desktop-worker"), "gemini-desktop-app")
         self.assertEqual(PRICING_TABLE["gemini-desktop-app"], {"in": 0.0, "out": 0.0, "cache": 0.0})
@@ -2722,7 +2722,7 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
 
         # 4. builder with offload_heavy_to_desktop + prefer_desktop=True and read_only=False
         # promotes to gemini-desktop-app with allow_edits=True when desktop_available=True,
-        # and falls back cleanly to gemini-4-hydrogen when desktop_available=False.
+        # and falls back cleanly to gemini-4-helium when desktop_available=False.
         r4 = recommend_model(
             agent_type="builder",
             complexity="medium",
@@ -2734,7 +2734,7 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
         self.assertEqual(r4["model"], "gemini-desktop-app")
         self.assertEqual(r4["recommended_model"], "gemini-desktop-app")
         self.assertTrue(r4["desktop_execution"]["allow_edits"])
-        self.assertEqual(r4["fallback_model"], "gemini-4-hydrogen")
+        self.assertEqual(r4["fallback_model"], "gemini-4-helium")
 
         r4_off = recommend_model(
             agent_type="builder",
@@ -2744,7 +2744,7 @@ class TestExternalWorkerCostAndHybridRouter(unittest.TestCase):
             prefer_desktop=True,
             read_only=False,
         )["recommendation"]
-        self.assertEqual(r4_off["model"], "gemini-4-hydrogen")
+        self.assertEqual(r4_off["model"], "gemini-4-helium")
 
         # 5. desktop_available=False falls back cleanly to API fleet (Neon)
         r5 = recommend_model(
@@ -3304,7 +3304,7 @@ class TestDesktopServerRESTSSEAndDashboard(unittest.TestCase):
             "escapeHtml",
             # Legacy invariants
             "Gemini 4 Carbon",
-            "Gemini 4 Hydrogen",
+            "Gemini 4 Helium",
             "connectSSE",
             "XHigh",
         ):

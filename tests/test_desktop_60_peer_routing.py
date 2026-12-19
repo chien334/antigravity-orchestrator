@@ -44,22 +44,22 @@ class TestConditionalGateAndGuardrails(unittest.TestCase):
     """1. Conditional Gate (desktop_available=False vs True), allow_edits, Rule 1 & Rule 2."""
 
     def test_desktop_unavailable_routes_100_percent_pure_api(self):
-        """When desktop_available=False, 100% of tasks match pure API (Neon/Hydrogen/Carbon/Flash) with zero desktop assignments."""
+        """When desktop_available=False, 100% of tasks match pure API (Neon/Helium/Carbon/Flash) with zero desktop assignments."""
         cases = [
             # (kwargs, expected_model, expected_effort)
             ({"agent_type": "spec-engineer", "complexity": "high"}, "gemini-4-neon", "high"),
             ({"agent_type": "task-planner", "complexity": "high"}, "gemini-4-neon", "medium"),
             ({"agent_type": "code-reviewer", "complexity": "high", "read_only": True}, "gemini-4-neon", "high"),
             ({"agent_type": "debugger", "complexity": "high"}, "gemini-4-neon", "high"),
-            ({"agent_type": "builder", "complexity": "medium", "file_count": 2}, "gemini-4-hydrogen", "high"),
+            ({"agent_type": "builder", "complexity": "medium", "file_count": 2}, "gemini-4-helium", "high"),
             ({"agent_type": "builder", "complexity": "medium", "file_count": 5}, "gemini-4-neon", "high"),
-            ({"agent_type": "test-engineer", "complexity": "medium"}, "gemini-4-hydrogen", "high"),
+            ({"agent_type": "test-engineer", "complexity": "medium"}, "gemini-4-helium", "high"),
             ({"agent_type": "code-simplifier", "complexity": "low"}, "gemini-3.8-flash", None),
             ({"agent_type": "doc-generator", "complexity": "low"}, "gemini-3.8-flash", None),
             ({"agent_type": "security-auditor", "complexity": "critical"}, "gemini-4-carbon", "high"),
             # Even when prefer_desktop / hybrid_desktop requested, desktop_available=False keeps API
             ({"agent_type": "spec-engineer", "complexity": "high", "budget_mode": "hybrid_desktop", "prefer_desktop": True}, "gemini-4-neon", "high"),
-            ({"agent_type": "builder", "complexity": "medium", "budget_mode": "offload_heavy_to_desktop", "prefer_desktop": True}, "gemini-4-hydrogen", "high"),
+            ({"agent_type": "builder", "complexity": "medium", "budget_mode": "offload_heavy_to_desktop", "prefer_desktop": True}, "gemini-4-helium", "high"),
         ]
 
         for kwargs, exp_model, exp_effort in cases:
@@ -135,7 +135,7 @@ class TestConditionalGateAndGuardrails(unittest.TestCase):
 
         # Rule 2 Circuit Breaker retries stay on fast API (never offloaded to Desktop)
         cb1 = recommend_model(agent_type="spec-engineer", complexity="high", desktop_available=True, prefer_desktop=True, retry_count=1)["recommendation"]
-        self.assertEqual(cb1["model"], "gemini-4-hydrogen")
+        self.assertEqual(cb1["model"], "gemini-4-helium")
         self.assertEqual(cb1["reasoning_effort"], "xhigh")
         self.assertEqual(cb1["circuit_breaker"]["stage"], 1)
 
@@ -157,8 +157,8 @@ class TestShareCapAndQueueBusySpillover(unittest.TestCase):
         """current_desktop_share=0.20 promotes to Desktop; 0.65 or desktop_queue_busy=True spills to API fallback."""
         # 1. Under 60% target & queue idle -> promotes eligible builder/test-engineer/spec-engineer to gemini-desktop-app
         for agent, expected_fb in [
-            ("builder", "gemini-4-hydrogen"),
-            ("test-engineer", "gemini-4-hydrogen"),
+            ("builder", "gemini-4-helium"),
+            ("test-engineer", "gemini-4-helium"),
             ("spec-engineer", "gemini-4-neon"),
         ]:
             rec = recommend_model(
@@ -195,7 +195,7 @@ class TestShareCapAndQueueBusySpillover(unittest.TestCase):
             desktop_target_share=0.60,
             desktop_queue_busy=False,
         )["recommendation"]
-        self.assertEqual(rec_cap_bld["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_cap_bld["model"], "gemini-4-helium")
         self.assertEqual(rec_cap_bld.get("desktop_spillover_reason"), "target_share_reached")
 
         # 3. desktop_queue_busy=True -> spills over immediately even when current_desktop_share=0.20
@@ -243,7 +243,7 @@ class TestShareCapAndQueueBusySpillover(unittest.TestCase):
             prefer_desktop=True,
             current_desktop_share=0.0,
         )["recommendation"]
-        self.assertEqual(r_bld["model"], "gemini-4-hydrogen")
+        self.assertEqual(r_bld["model"], "gemini-4-helium")
 
 
 class TestAllocateDagModels6040AndMutex(unittest.TestCase):
@@ -291,7 +291,7 @@ class TestAllocateDagModels6040AndMutex(unittest.TestCase):
         self.assertEqual(parallel_desktop[0]["task_id"], "T-BLD-1")
         self.assertTrue(parallel_desktop[0]["allow_edits"])
         for api_a in parallel_api:
-            self.assertIn(api_a["model"], ("gemini-4-hydrogen", "gemini-4-neon"))
+            self.assertIn(api_a["model"], ("gemini-4-helium", "gemini-4-neon"))
             self.assertEqual(api_a["execution_mode"], "api")
 
         # Security auditor strictly locked on gemini-4-carbon (high)
@@ -315,7 +315,7 @@ class TestAllocateDagModels6040AndMutex(unittest.TestCase):
             self.assertNotEqual(a["model"], "gemini-desktop-app")
         off_by_id = {a["task_id"]: a for a in res_off["allocations"]}
         self.assertEqual(off_by_id["T-SPEC"]["model"], "gemini-4-neon")
-        self.assertEqual(off_by_id["T-BLD-2"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(off_by_id["T-BLD-2"]["model"], "gemini-4-helium")
         self.assertEqual(off_by_id["T-DOC"]["model"], "gemini-3.8-flash")
         self.assertEqual(off_by_id["T-SEC"]["model"], "gemini-4-carbon")
 
@@ -439,7 +439,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
 
         # Seed one completed, one running, and 5 pending tasks
         client.update_task("DONE-01", "spec-engineer", "completed", progress=100, model="gemini-4-neon")
-        client.update_task("RUN-01", "builder", "running", progress=50, model="gemini-4-hydrogen")
+        client.update_task("RUN-01", "builder", "running", progress=50, model="gemini-4-helium")
         client.update_task("P-SPEC", "spec-engineer", "pending", complexity="high", scope="Spec draft")
         client.update_task("P-BLD-1", "builder", "pending", complexity="medium", parallel_group="BUILD-PARALLEL", scope="Module A")
         client.update_task("P-BLD-2", "builder", "pending", complexity="medium", parallel_group="BUILD-PARALLEL", scope="Module B")
@@ -460,7 +460,7 @@ class TestLiveServerDashboardAndCLI60PeerRouting(unittest.TestCase):
         # Verify SQLite state updated pending tasks while leaving RUN-01 untouched
         state = client.get_state()
         tasks_by_id = {t["task_id"]: t for t in state["tasks"]}
-        self.assertEqual(tasks_by_id["RUN-01"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(tasks_by_id["RUN-01"]["model"], "gemini-4-helium")
         self.assertEqual(tasks_by_id["P-SEC"]["model"], "gemini-4-carbon")
         self.assertEqual(tasks_by_id["P-SEC"]["reasoning_effort"], "high")
 

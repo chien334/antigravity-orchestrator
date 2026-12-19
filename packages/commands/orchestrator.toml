@@ -51,24 +51,24 @@ This automatically checks/starts the `:8484` dashboard daemon, probes live Gemin
   - **Parallel-Group FIFO Lock Rule**: Dispatch **at most 1** task per `parallel_group` to `desktop-ask` so `Gemini.app`'s single-window queue never blocks sibling parallel workers.
 - **Channel B — `AGY Subagents` (~40% of tasks — Concurrent Fan-Out & Rule 1 Security)**:
   In the **SAME turn**, dispatch concurrently via `invoke_subagent`:
-  - **Sibling parallel `builder` slices (`<=3` files), `test-engineer`, `scout`** -> `invoke_subagent(Model="flash", ...)` (**Gemini 4 Hydrogen** `198 tok/s` / **Gemini 3.8 Flash**).
+  - **Sibling parallel `builder` slices (`<=3` files), `test-engineer`, `scout`** -> `invoke_subagent(Model="flash", ...)` (**Gemini 4 Helium** `198 tok/s` / **Gemini 3.8 Flash**).
   - **Rule 1 Security Audits (`security-auditor`, `has_security_impact`, `critical` complexity), Circuit Breaker Stage 2/3, and busy-queue Neon spillover** -> `invoke_subagent(Model="pro", ...)` (or `"inherit"`, **Gemini 4 Carbon** / **Gemini 4 Neon**).
 
 #### Case B — When `preflight` reports `EXECUTION_MODE: API_ONLY_100` (`desktop_ready == false`)
 Seamlessly dispatch **100%** of tasks concurrently via `invoke_subagent`:
 - **`Model="pro"` (or `"inherit"`)** [Gemini 4 Carbon / Gemini 4 Neon]: `security-auditor`, `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, and complex multi-file `builder` (`>=4` files).
-- **`Model="flash"`** [Gemini 4 Hydrogen / Gemini 3.8 Flash]: bounded `builder` (`<=3` files), `test-engineer`, `scout`, `code-simplifier`, `doc-generator`.
+- **`Model="flash"`** [Gemini 4 Helium / Gemini 3.8 Flash]: bounded `builder` (`<=3` files), `test-engineer`, `scout`, `code-simplifier`, `doc-generator`. **Gemini 4 Helium** (`gemini-4-helium`) is the token-saving high-efficiency workhorse — >40% fewer output tokens at $1.50 / $7.50 / $0.075; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.
 
 ---
 
 ### 3. Condition-Based DAG Scheduling, Telemetry & Circuit Breaker
 1. **Dependency & Ready-Queue Scheduling**:
-   - Register tasks with `--depends-on`, `--group` (`BUILD-PARALLEL`, `AUDIT-FANOUT`), `--model` (`gemini-desktop-app` for Channel A; `gemini-4-hydrogen`/`gemini-4-neon`/`gemini-4-carbon`/`gemini-3.8-flash` for Channel B), and `--complexity`.
+   - Register tasks with `--depends-on`, `--group` (`BUILD-PARALLEL`, `AUDIT-FANOUT`), `--model` (`gemini-desktop-app` for Channel A; `gemini-4-helium`/`gemini-4-neon`/`gemini-4-carbon`/`gemini-3.8-flash` for Channel B), and `--complexity`.
    - When pre-registering a multi-task DAG, run `python3 ~/.gemini/tools/orchestrator/client.py allocate-dag --target-desktop-share 0.60 --apply` (or `preflight --tasks-json ... --apply`) and query ready tasks via `next-ready`.
 2. **Scope Decoupling Invariant**:
    - Parallel workers (across Channel A and Channel B) MUST operate on strictly disjoint file sets.
 3. **3-Stage Fast-Retry Circuit Breaker (Never Offload Retries to Desktop)**:
-   - `retry_count == 1`: Channel B `invoke_subagent(Model="flash")` (Hydrogen `xhigh` fast self-heal).
+   - `retry_count == 1`: Channel B `invoke_subagent(Model="flash")` (Helium `xhigh` fast self-heal).
    - `retry_count == 2`: Channel B `invoke_subagent(Model="pro")` (Neon `high`/`xhigh` escalation).
    - `retry_count >= 3` or security failure: Channel B `invoke_subagent(Model="pro")` (Carbon `high` frontier diagnosis).
 4. **Dual Tracking & Reactive Wakeup**:

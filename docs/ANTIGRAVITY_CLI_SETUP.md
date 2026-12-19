@@ -6,7 +6,7 @@ Tài liệu hướng dẫn chi tiết cách cài đặt, cấu hình và build m
 
 ## 1. Tổng quan về Antigravity CLI (`agy`)
 
-Antigravity CLI (`agy`) là giao diện dòng lệnh (Terminal-based AI Pair Programmer) của Google Antigravity. Nó cho phép lập trình viên tương tác với các model AI cao cấp như **Gemini 4 Neon**, **Gemini 4 Hydrogen**, **Gemini 4 Carbon** và **Gemini 3.8 Flash**, thực thi các subagent, chạy slash commands và kết nối trực tiếp với Model Context Protocol (MCP).
+Antigravity CLI (`agy`) là giao diện dòng lệnh (Terminal-based AI Pair Programmer) của Google Antigravity. Nó cho phép lập trình viên tương tác với các model AI cao cấp như **Gemini 4 Neon**, **Gemini 4 Helium** (workhorse tiết kiệm token, hiệu suất cao — giảm >40% output tokens, $1.50 / $7.50 / $0.075; legacy `gemini-4-hydrogen` được ánh xạ alias sang `gemini-4-helium`), **Gemini 4 Carbon** và **Gemini 3.8 Flash**, thực thi các subagent, chạy slash commands và kết nối trực tiếp với Model Context Protocol (MCP).
 
 - **Đường dẫn nhị phân mặc định (Linux / macOS):** `~/.local/bin/agy`
 - **Đường dẫn nhị phân mặc định (Windows):** `%LOCALAPPDATA%\agy\bin\agy.exe`

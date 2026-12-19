@@ -21,7 +21,7 @@ description: Stage 5 Code Review Workflow - Conduct 5-axis review of git diff ag
     ```
   - **Non-Security Reviews when `EXECUTION_MODE: API_ONLY_100` (`desktop_ready == false`)**:
     ⚡✦ **Channel B — Gemini 4 Neon** (`invoke_subagent(Model="pro")` or `"inherit"`, `--model gemini-4-neon`, `reasoning_effort: high` or `xhigh` in `quality_first`).  
-    *(In `speed_first` mode for medium PRs, dispatch to ⚡ **Gemini 4 Hydrogen** via `invoke_subagent(Model="flash")` with `effort: xhigh`.)*
+    *(In `speed_first` mode for medium PRs, dispatch to ⚡ **Gemini 4 Helium** via `invoke_subagent(Model="flash")` with `effort: xhigh` — token-saving high-efficiency workhorse, >40% fewer output tokens at $1.50 / $7.50 / $0.075; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.)*
   - **Security-Sensitive Subsystems**:
     ✦ **Channel B — Gemini 4 Carbon** (`invoke_subagent(Model="pro")`, `--model gemini-4-carbon`, `reasoning_effort: high`). Security-critical diffs NEVER offload to Desktop.
 - **Primary Skill**: `code-review-and-quality` *(+ `gemini-desktop-worker` when Channel A Desktop is active)*

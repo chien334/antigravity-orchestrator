@@ -7,7 +7,7 @@ description: Cross-platform Gemini Desktop App Worker Bridge (macOS Gemini.app, 
 
 ## 1. Overview & Purpose
 
-The **Gemini Desktop Worker** (`gemini-desktop-app` in `EXTERNAL_WORKERS`) enables Antigravity (`agy`) orchestrators and subagents to operate `gemini-desktop-app` as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) via the developer's locally authenticated **Google Gemini Desktop App**. Under the **Conditional 60% Peer Allocation Policy** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), when `desktop-doctor` / `GET /api/desktop/status` reports `ready == true` (macOS or Windows), `gemini-desktop-app` takes ~60% of total SWE workload (sequential heavy stages + at most 1 heavy builder per `parallel_group`) while the remaining ~40% executes concurrently on the AGY API fleet (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`). When `ready == false` (missing app or locked screen) or `--no-desktop` / `--api-only` is set, the orchestrator seamlessly falls back **100% to the pure API fleet**. It tracks equivalent baseline savings (`AGY Quota Saved` vs `gemini-4-carbon`) and preserves strict **Context Minimization** via file pointers (`docs/reports/desktop_worker/{job_id}.md`).
+The **Gemini Desktop Worker** (`gemini-desktop-app` in `EXTERNAL_WORKERS`) enables Antigravity (`agy`) orchestrators and subagents to operate `gemini-desktop-app` as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) via the developer's locally authenticated **Google Gemini Desktop App**. Under the **Conditional 60% Peer Allocation Policy** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), when `desktop-doctor` / `GET /api/desktop/status` reports `ready == true` (macOS or Windows), `gemini-desktop-app` takes ~60% of total SWE workload (sequential heavy stages + at most 1 heavy builder per `parallel_group`) while the remaining ~40% executes concurrently on the AGY API fleet (`gemini-4-helium`, `gemini-4-neon`, `gemini-4-carbon`). When `ready == false` (missing app or locked screen) or `--no-desktop` / `--api-only` is set, the orchestrator seamlessly falls back **100% to the pure API fleet**. It tracks equivalent baseline savings (`AGY Quota Saved` vs `gemini-4-carbon`) and preserves strict **Context Minimization** via file pointers (`docs/reports/desktop_worker/{job_id}.md`).
 
 ### Supported Platforms & Stdlib-Only Drivers
 | Platform | Driver Name | App Discovery & Automation Strategy (Zero External `pip` Packages) |
@@ -36,7 +36,7 @@ The **Gemini Desktop Worker** (`gemini-desktop-app` in `EXTERNAL_WORKERS`) enabl
 ### 2.2 Execution Scope Contract in `Task` Mode (`allow_edits=True/False`)
 Direct workspace binding gives `Gemini.app` direct visibility into project files, governed by the `allow_edits` flag (`allow_edits=False` default for analytical stages; `allow_edits=True` permitted for at most 1 heavy builder per `parallel_group` when `ready == true`):
 1. **Read-Only Analysis (`allow_edits=False`, Default for Spec/Plan/Review/Debug)**: `Gemini.app` inspects the mounted workspace directly for analysis, critique, and synthesis, writing **zero edits** to any workspace file.
-2. **Bounded Heavy Builder (`allow_edits=True`, Max 1 per `parallel_group`)**: When allocated by `allocate-dag` (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), at most **1 heavy builder slice per `parallel_group`** may run on `gemini-desktop-app` (`mode="task"`, `background=True`, `allow_edits=True`) on strictly disjoint target files, ensuring `Gemini.app`'s single-window FIFO lock never blocks sibling `gemini-4-hydrogen` builders.
+2. **Bounded Heavy Builder (`allow_edits=True`, Max 1 per `parallel_group`)**: When allocated by `allocate-dag` (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), at most **1 heavy builder slice per `parallel_group`** may run on `gemini-desktop-app` (`mode="task"`, `background=True`, `allow_edits=True`) on strictly disjoint target files, ensuring `Gemini.app`'s single-window FIFO lock never blocks sibling `gemini-4-helium` builders.
 3. **Avoid Confirmation Blocks & Emit Sentinel Artifacts**: Prompts must stay bounded to their assigned scope (never unbounded shell/git mutations) so `Gemini.app` does not stall on interactive approval dialogs, and analytical outputs are persisted inside the Split-Literal Sentinel envelope at `docs/reports/desktop_worker/{job_id}.md`.
 
 ### 2.3 Silent Background Execution (`--background` Default `True` & `--allow-foreground`)
@@ -63,18 +63,18 @@ By default (`--background`, `background=True`), the Desktop Worker runs with **z
      - **Sequential Heavy Stages**: `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, and `doc-generator`.
      - **Parallel Fan-Out Cap**: **At most 1 heavy builder per `parallel_group`** (`allow_edits=True`), guaranteeing `Gemini.app`'s single-window FIFO lock NEVER blocks concurrent Fan-Out.
    - **Remaining ~40% Runs Concurrently on AGY API**:
-     - `gemini-4-hydrogen` (`198 tok/s`) for sibling parallel builders, `test-engineer`, and `scout`.
+     - `gemini-4-helium` (`198 tok/s`, token-saving high-efficiency workhorse with >40% fewer output tokens at $1.50 / $7.50 / $0.075; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`) for sibling parallel builders, `test-engineer`, and `scout`.
      - `gemini-4-neon` spillover when the Desktop FIFO queue is busy or for additional multi-file slices.
      - `gemini-4-carbon` (`high`) strictly locked on **Rule 1 Security Audits**.
 2. **When Gemini Desktop App is NOT installed or NOT ready (`ready == false`, e.g., missing app or locked screen)** — or `--no-desktop` / `--api-only` is passed:
-   - Automatically and seamlessly falls back **100% to the pure API fleet (`Gemini 4 Neon` + `Gemini 4 Hydrogen` + `Gemini 4 Carbon` + `Gemini 3.8 Flash`)** just as before.
+   - Automatically and seamlessly falls back **100% to the pure API fleet (`Gemini 4 Neon` + `Gemini 4 Helium` + `Gemini 4 Carbon` + `Gemini 3.8 Flash`)** just as before.
 
 ### 3.2 Workload Fit Matrix
 | Workload Type | Route to `gemini-desktop-app`? | Recommended Tier / Rule |
 |---|---|---|
 | **Sequential Heavy Stages (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `doc-generator`)** | **YES (~60% Peer Share)** | Offload when `ready == true` (`mode="task"`, `background=True`, `allow_edits=False`). Saves `$0.20–$2.50+` per run at `$0.00` AGY API spend. |
-| **Heavy Builder Slice in `parallel_group`** | **YES (Max 1 / group)** | At most **1** heavy builder per `parallel_group` (`mode="task"`, `allow_edits=True`, disjoint files) so the single-window FIFO lock never blocks sibling `gemini-4-hydrogen` (`198 tok/s`) builders. |
-| **Sibling Parallel Builders, `test-engineer`, `scout` (~40% API Share)** | **NO (Run on AGY API)** | Keep on **`gemini-4-hydrogen`** (`198 tok/s`) or **`gemini-4-neon`** spillover for true parallel Fan-Out concurrency. |
+| **Heavy Builder Slice in `parallel_group`** | **YES (Max 1 / group)** | At most **1** heavy builder per `parallel_group` (`mode="task"`, `allow_edits=True`, disjoint files) so the single-window FIFO lock never blocks sibling `gemini-4-helium` (`198 tok/s`) builders. |
+| **Sibling Parallel Builders, `test-engineer`, `scout` (~40% API Share)** | **NO (Run on AGY API)** | Keep on **`gemini-4-helium`** (`198 tok/s`) or **`gemini-4-neon`** spillover for true parallel Fan-Out concurrency. |
 | **Security Audits / Unredacted Auth, Secrets, PII** | **NEVER** | **Rule 1 Guardrail**: `has_security_impact=True` or security keywords (`auth`, `crypto`, `jwt`, `owasp`, `cve`, `rbac`) MUST stay strictly locked on **`gemini-4-carbon`** (`high`). Use `--strict-secrets` whenever accidental secret presence must abort. |
 | **Low-Latency Telemetry / Micro-Linting** | **NEVER** | GUI round-trip (`10s–180s`) is unsuitable for sub-second tasks; keep on **`gemini-3.8-flash`**. |
 
@@ -205,7 +205,7 @@ REST API (`POST /api/desktop/dispatch`) supports the same `mode` (default `"task
    - In default Silent Background Mode (`background=True`), macOS (`AXValue` + `AXPress` + `AXStaticText.AXDescription`) and Windows (`ValuePattern` + `InvokePattern` + `TextPattern`) perform **zero clipboard mutations** and **zero focus theft**.
    - Whenever clipboard-based fallback (`Cmd+V` / `Cmd+Shift+C` / `linux_pwa`) is used, drivers read prior clipboard content before injection and restore it inside `try ... finally` immediately after paste (`<= 300ms` window) and after extraction.
 4. **Single-Window Mutex & Sequential Queue**:
-   - GUI execution is serialized via an in-process `threading.Lock`, a cross-process advisory file lock (`fcntl.flock` / `msvcrt.locking`), and the server's FIFO `desktop_jobs` queue so parallel `gemini-4-hydrogen` builders can keep coding while desktop jobs drain safely one at a time.
+   - GUI execution is serialized via an in-process `threading.Lock`, a cross-process advisory file lock (`fcntl.flock` / `msvcrt.locking`), and the server's FIFO `desktop_jobs` queue so parallel `gemini-4-helium` builders can keep coding while desktop jobs drain safely one at a time.
 5. **Prompt Size & Path Traversal Guards**:
    - Soft warning at `60,000` chars; hard rejection above `150,000` chars.
    - Custom `--output` paths dispatched via `POST /api/desktop/dispatch` must resolve strictly inside `<workspace_root>/docs/reports`.

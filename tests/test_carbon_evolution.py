@@ -535,7 +535,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertEqual(rec2_bal["reasoning_effort"], "medium")
         self.assertEqual(rec2_bal["tier"], "swe_frontier")
 
-        # 3. Medium complexity / Builder in balanced mode -> Hydrogen high (high_throughput)
+        # 3. Medium complexity / Builder in balanced mode -> Helium high (high_throughput)
         status, _, d3 = self._post("/api/router/recommend", {
             "agent_type": "builder",
             "complexity": "medium",
@@ -543,7 +543,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         rec3 = d3["recommendation"]
-        self.assertEqual(rec3["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec3["model"], "gemini-4-helium")
         self.assertEqual(rec3["reasoning_effort"], "high")
         self.assertEqual(rec3["tier"], "high_throughput")
 
@@ -854,7 +854,7 @@ class TestCarbonSDKAndCLI(unittest.TestCase):
 
         rec2 = client.recommend(agent_type="builder", complexity="medium", desktop_available=False)
         self.assertEqual(rec2["status"], "ok")
-        self.assertEqual(rec2["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec2["recommendation"]["model"], "gemini-4-helium")
 
         rec2_cost = client.recommend(agent_type="builder", complexity="medium", budget_mode="cost_saving", desktop_available=False)
         self.assertEqual(rec2_cost["status"], "ok")

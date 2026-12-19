@@ -2670,7 +2670,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="all">All Models</option>
               <option value="neon">Gemini 4 Neon</option>
               <option value="carbon">Gemini 4 Carbon</option>
-              <option value="hydrogen">Gemini 4 Hydrogen</option>
+              <option value="helium">Gemini 4 Helium</option>
               <option value="flash">Gemini 3.8 Flash</option>
             </select>
           </div>
@@ -2993,8 +2993,8 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
       if (m.includes('carbon') || m === 'gemini-pro-orchestrator') {
         return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-emerald-500/15 text-emerald-300 border-emerald-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">✦</span>Gemini 4 Carbon</span>`;
       }
-      if (m.includes('hydrogen')) {
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-cyan-500/15 text-cyan-300 border-cyan-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>Gemini 4 Hydrogen</span>`;
+      if (m.includes('helium') || m.includes('hydrogen')) {
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-cyan-500/15 text-cyan-300 border-cyan-500/30 flex items-center gap-1 inline-flex"><span class="text-[9px]">⚡</span>Gemini 4 Helium</span>`;
       }
       if (m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') {
         return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-rose-500/10 text-rose-300 border-rose-500/30 flex items-center gap-1 inline-flex" title="Legacy alias mapped to Gemini 4 Neon"><span class="text-[9px]">✦</span>Gemini 4 Neon (Legacy)</span>`;
@@ -3195,7 +3195,7 @@ _FALLBACK_DASHBOARD_HTML = """<!DOCTYPE html>
           const m = (t.model || '').toLowerCase();
           if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator') return false;
-          if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
+          if (modelFilter === 'helium' && !m.includes('helium') && !m.includes('hydrogen')) return false;
           if (modelFilter === 'flash' && !m.includes('flash')) return false;
         }
         if (search) {
@@ -3975,7 +3975,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                     {
                         "stage": 1,
                         "retry_count": 1,
-                        "model": "gemini-4-hydrogen",
+                        "model": "gemini-4-helium",
                         "reasoning_effort": "xhigh",
                         "status": "retrying",
                     },

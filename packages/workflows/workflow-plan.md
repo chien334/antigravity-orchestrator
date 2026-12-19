@@ -58,9 +58,9 @@ description: Stage 2 Planning Workflow - Ingest docs/specs/{feature_id}.spec.md,
      * 🖥️ **Channel A (`gemini-desktop-app`, ~60% share when `desktop_ready == true`)**: Sequential heavy stages (`spec-engineer`, `task-planner`, `code-reviewer`, `doc-generator`, non-critical `debugger`, `performance-auditor`) with `allow_edits=False`, PLUS **at most 1 primary heavy `builder` per `parallel_group`** with `allow_edits=True` (`--allow-edits`) on strictly disjoint files (ensuring `Gemini.app`'s single-window FIFO lock never blocks concurrent siblings).
      * ✦ **Tier 1 (`gemini-4-carbon`, `Model="pro"`)**: Rule 1 security audits (`security-auditor`), auth/authz, OWASP/CVE/migrations, and Circuit Breaker Stage 3 (`retry_count >= 3`, `effort: high`). Never offloaded to Desktop.
      * ⚡✦ **Tier 1.5 / 2 (`gemini-4-neon`, `Model="pro"`/`"inherit"`)**: `API_ONLY_100` fallback / Desktop spillover for specs, plans, 5-axis reviews, debugging, multi-file builders (`>= 4` files), and CB Stage 2 (`retry_count == 2`).
-     * ⚡ **Tier 3 (`gemini-4-hydrogen`, `Model="flash"`)**: Sibling bounded parallel builders (`<= 3` files), `test-engineer`, and `scout` at 198 tok/sec (`effort: medium`/`high`/`xhigh`).
+     * ⚡ **Tier 3 (`gemini-4-helium`, `Model="flash"`)**: Token-saving high-efficiency workhorse (>40% fewer output tokens, $1.50 / $7.50 / $0.075) for sibling bounded parallel builders (`<= 3` files), `test-engineer`, and `scout` at 198 tok/sec (`effort: medium`/`high`/`xhigh`). *(Legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.)*
      * ⚡ **Tier 4 (`gemini-3.8-flash`, `Model="flash"`)**: Cost-first bulk scaffolding, simplification, and micro-telemetry (`API_ONLY_100` fallback).
-   - Define 3-Stage Fast-Retry Circuit Breaker thresholds (`retry == 1` Hydrogen `xhigh` ➔ `retry == 2` Neon `high`/`xhigh` ➔ `retry >= 3` Carbon `high`).
+   - Define 3-Stage Fast-Retry Circuit Breaker thresholds (`retry == 1` Helium `xhigh` ➔ `retry == 2` Neon `high`/`xhigh` ➔ `retry >= 3` Carbon `high`).
 4. **Artifact Generation**: Produce `docs/plans/{feature_id}.plan.md`.
 5. **Emit Completion Telemetry**:
    ```bash
@@ -91,12 +91,12 @@ Save to: `docs/plans/{feature_id}.plan.md`
 | Task ID | Persona | Channel & Model (`HYBRID_60_DESKTOP`) | `API_ONLY_100` Fallback | Parallel Group | Depends On | Disjoint Target Files |
 |---|---|---|---|---|---|---|
 | `BUILD-01` | `builder` | 🖥️ Ch-A: `gemini-desktop-app` (`--allow-edits`) | `gemini-4-neon` (`pro`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/core/{a,b,c,d}.py` (`>=4` files) |
-| `BUILD-02` | `builder` | ⚡ Ch-B: `gemini-4-hydrogen` (`flash`) | `gemini-4-hydrogen` (`flash`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/frontend/ViewA.tsx` (`<=3` files) |
-| `BUILD-03` | `builder` | ⚡ Ch-B: `gemini-4-hydrogen` (`flash`) | `gemini-4-hydrogen` (`flash`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/backend/ServiceB.py` (`<=3` files) |
-| `TEST-01`  | `test-engineer` | ⚡ Ch-B: `gemini-4-hydrogen` (`flash`) | `gemini-4-hydrogen` (`flash`) | - | `BUILD-01, BUILD-02, BUILD-03` | `tests/test_feature.py` |
+| `BUILD-02` | `builder` | ⚡ Ch-B: `gemini-4-helium` (`flash`) | `gemini-4-helium` (`flash`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/frontend/ViewA.tsx` (`<=3` files) |
+| `BUILD-03` | `builder` | ⚡ Ch-B: `gemini-4-helium` (`flash`) | `gemini-4-helium` (`flash`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/backend/ServiceB.py` (`<=3` files) |
+| `TEST-01`  | `test-engineer` | ⚡ Ch-B: `gemini-4-helium` (`flash`) | `gemini-4-helium` (`flash`) | - | `BUILD-01, BUILD-02, BUILD-03` | `tests/test_feature.py` |
 
 ## 3. 3-Stage Circuit Breaker Policy
-- **Stage 1 (`retry_count == 1`)**: `gemini-4-hydrogen` (`flash`, `xhigh` effort)
+- **Stage 1 (`retry_count == 1`)**: `gemini-4-helium` (`flash`, `xhigh` effort)
 - **Stage 2 (`retry_count == 2`)**: `gemini-4-neon` (`pro`, `high` / `xhigh` effort)
 - **Stage 3 (`retry_count >= 3`)**: `gemini-4-carbon` (`pro`, `high` effort)
 ```
