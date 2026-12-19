@@ -33,7 +33,7 @@ description: Stage 5 Code Review Workflow - Conduct 5-axis review of git diff ag
     ```
   - **Non-Security Reviews when `desktop_ready == false` and `opencode_ready == false` (`API_ONLY_100`)** or OpenCode share/quota spillover:
     ⚡✦ **Channel B — Gemini 4 Neon** (`invoke_subagent(Model="pro")` or `"inherit"`, `--model gemini-4-neon`, `reasoning_effort: high` or `xhigh` in `quality_first`).
-    *(In `speed_first` mode for medium PRs, dispatch to ⚡ **Gemini 4 Hydrogen** via `invoke_subagent(Model="inherit")` with `effort: xhigh` or Channel C Tier-4/Tier-3 peer when OpenCode ready.)*
+    *(In `speed_first` mode for medium PRs, dispatch to ⚡ **Gemini 4 Helium** via `invoke_subagent(Model="inherit")` with `effort: xhigh` or Channel C Tier-4/Tier-3 peer when OpenCode ready.)*
   - **Security-Sensitive Subsystems (`has_security_impact`, auth/crypto/OWASP/CVE/migration scope)**:
     ✦ **Channel B — Gemini 4 Carbon** (`invoke_subagent(Model="pro")`, `--model gemini-4-carbon`, `reasoning_effort: high`). **Rule 1 Carbon Security Lock**: security-critical diffs NEVER offload to Desktop or OpenCode. **Rule 2**: `retry_count >= 1` stays on AGY API Circuit Breaker.
 - **Primary Skill**: `code-review-and-quality` *(+ `gemini-desktop-worker` when Channel A Desktop is active; + `opencode-worker` when Channel C is active)*

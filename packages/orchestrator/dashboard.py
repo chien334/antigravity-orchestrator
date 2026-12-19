@@ -1,6 +1,6 @@
 """
 Web Dashboard for Antigravity Multi-Agent Orchestrator.
-Exposes DASHBOARD_HTML: str containing upgraded dark-mode UI with AGY (Carbon/Neon/Hydrogen)
+Exposes DASHBOARD_HTML: str containing upgraded dark-mode UI with AGY (Carbon/Neon/Helium)
 and OpenCode Go CLI channel styling, Per-Model Financial Analytics, Interactive Zero-Dependency
 SVG DAG Visualizer, OpenCode Worker Control Center, and Smart Model Router Sandbox with
 Fast-Retry Circuit Breaker and multi-channel allowance balancing.
@@ -46,7 +46,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               900: '#881337',
               950: '#4c0519',
             },
-            hydrogen: {
+            helium: {
               300: '#67e8f9',
               400: '#22d3ee',
               500: '#06b6d4',
@@ -77,7 +77,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       0%, 100% { box-shadow: 0 0 15px rgba(6, 182, 212, 0.25); }
       50% { box-shadow: 0 0 25px rgba(6, 182, 212, 0.55); }
     }
-    .glow-hydrogen, .glow-cyan {
+    .glow-helium, .glow-cyan {
       animation: glow-cyan 3s ease-in-out infinite;
     }
     @keyframes glow-rose {
@@ -119,7 +119,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <h1 class="text-base font-bold tracking-tight text-white whitespace-nowrap">Hospital Suite - Multi-Agent Orchestrator</h1>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/30">Gemini 4 Carbon</span>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold border border-rose-500/50 flex items-center gap-1 shadow-sm shadow-rose-500/20" style="border-color: rgba(244, 63, 94, 0.5); box-shadow: 0 0 10px rgba(244, 63, 94, 0.22);"><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" style="background-color: #f43f5e;"></span>✦ Gemini 4 Neon</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/40 flex items-center gap-1 shadow-sm shadow-cyan-500/10"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" style="background-color: #06b6d4;"></span>⚡ Gemini 4 Hydrogen</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/40 flex items-center gap-1 shadow-sm shadow-cyan-500/10"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" style="background-color: #06b6d4;"></span>⚡ Gemini 4 Helium</span>
             <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-medium border border-amber-500/30">OpenCode Go CLI</span>
           </div>
           <p class="text-xs text-slate-400 truncate">1-Agent = 1-Skill Real-Time Execution Engine &middot; Autonomous Multi-Model Fleet</p>
@@ -519,7 +519,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="text-xs text-slate-400">1 USD = 25,400 VND Baseline</span>
           </div>
           <h2 class="text-lg font-bold text-white mt-1">Multi-Model Token Consumption &amp; Cache Savings Analytics</h2>
-          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), high-throughput Gemini 4 Hydrogen, and the allowance-balanced OpenCode Go CLI channel.</p>
+          <p class="text-xs text-slate-300 mt-0.5">Granular telemetry tracking frontier Gemini 4 Carbon, #1 SWE Gemini 4 Neon (95% cache), high-efficiency Gemini 4 Helium, and the allowance-balanced OpenCode Go CLI channel.</p>
         </div>
         <div class="flex items-center space-x-2">
           <button onclick="refreshModelAnalytics()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold flex items-center space-x-1.5 transition">
@@ -531,7 +531,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       <!-- Multi-Channel Model Comparative Cards Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="model-analytics-cards">
-        <!-- Rendered dynamically: AGY Carbon/Neon/Hydrogen + OpenCode Go curated models -->
+        <!-- Rendered dynamically: AGY Carbon/Neon/Helium + OpenCode Go curated models -->
       </div>
 
       <!-- Total Spend Distribution Visual Progress Bar -->
@@ -543,13 +543,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden flex" id="spend-distribution-bar">
           <div id="bar-carbon" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%;" title="Carbon: $0.00"></div>
           <div id="bar-neon" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%; background-color: #f43f5e;" title="Neon: $0.00"></div>
-          <div id="bar-hydrogen" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%; background-color: #06b6d4;" title="Hydrogen: $0.00"></div>
+          <div id="bar-helium" class="bg-cyan-500 h-full transition-all duration-300" style="width: 0%; background-color: #06b6d4;" title="Helium: $0.00"></div>
           <div id="bar-opencode" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%;" title="OpenCode Go: $0.00"></div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span><span class="text-emerald-300 font-mono text-[11px]" id="legend-carbon">Carbon: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-rose-500" style="background-color: #f43f5e;"></span><span class="text-rose-300 font-mono text-[11px]" id="legend-neon">Neon: $0.00 (0%)</span></div>
-          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-cyan-500" style="background-color: #06b6d4;"></span><span class="text-cyan-300 font-mono text-[11px]" id="legend-hydrogen">Hydrogen: $0.00 (0%)</span></div>
+          <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-cyan-500" style="background-color: #06b6d4;"></span><span class="text-cyan-300 font-mono text-[11px]" id="legend-helium">Helium: $0.00 (0%)</span></div>
           <div class="flex items-center space-x-1.5"><span class="w-3 h-3 rounded bg-amber-500"></span><span class="text-amber-300 font-mono text-[11px]" id="legend-opencode">OpenCode Go: $0.00 (0%)</span></div>
         </div>
       </div>
@@ -728,7 +728,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
               <option value="all">All Models</option>
               <option value="carbon">Gemini 4 Carbon (Frontier)</option>
               <option value="neon">Gemini 4 Neon (#1 SWE)</option>
-              <option value="hydrogen">Gemini 4 Hydrogen (Ultra-Fast)</option>
+              <option value="helium">Gemini 4 Helium (High-Efficiency)</option>
               <option value="opencode">OpenCode Go CLI (All Models)</option>
               <option value="desktop">Gemini Desktop App ($0 API)</option>
             </select>
@@ -1011,7 +1011,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <label class="block text-slate-300 font-semibold mb-1">Optimization Goal</label>
             <select id="router-budget" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
               <option value="balanced" selected>Balanced (Cost vs Quality)</option>
-              <option value="speed_first">Speed First (198 tok/s Workhorse)</option>
+              <option value="speed_first">Speed First (2x Faster Workhorse)</option>
               <option value="latency_sensitive">Latency Sensitive (Fastest Response)</option>
               <option value="quality_first">Quality First (Prefer Frontier Carbon)</option>
               <option value="cost_saving">Cost Saving (Bulk Bounded Scaffolding)</option>
@@ -1030,8 +1030,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div>
             <label class="block text-slate-300 font-semibold mb-1" title="Simulates 3-Stage SWE Fast-Retry Circuit Breaker escalation">Retry Count</label>
             <select id="router-retries" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
-              <option value="0" selected>0 (First Turn &rarr; Hydrogen)</option>
-              <option value="1">1 (Self-Heal &rarr; Hydrogen XHigh)</option>
+              <option value="0" selected>0 (First Turn &rarr; Helium)</option>
+              <option value="1">1 (Self-Heal &rarr; Helium XHigh)</option>
               <option value="2">2 (Stage 2 &rarr; Gemini 4 Neon High)</option>
               <option value="3">3+ (CB Tripped &rarr; Carbon High)</option>
             </select>
@@ -1597,14 +1597,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         efforts: ['low', 'medium', 'high', 'xhigh'],
         desc: '#1 Coding Agent (58.6 AA, 65.2% Terminal-Bench, 95% cache savings) for orchestration, specs, planning, 5-axis reviews, and multi-file builds.'
       },
-      'gemini-4-hydrogen': {
-        name: 'Gemini 4 Hydrogen',
+      'gemini-4-helium': {
+        name: 'Gemini 4 Helium',
         tier: 'high_throughput',
-        tag: 'Ultra-Fast Workhorse (2.5x)',
+        tag: 'Token-Saving Workhorse (2x)',
         rates: { in: 1.50, out: 7.50, cache: 0.075 },
         color: 'cyan',
         efforts: ['low', 'medium', 'high', 'xhigh'],
-        desc: 'Speed-optimized, high-throughput model (198 tok/s, 2.5x speed) for parallel builders, automated test suites, and pointer scouting.'
+        desc: 'High-efficiency, token-saving model (>40% fewer output tokens, up to 2x faster coding loops) for parallel builders, automated test suites, and pointer scouting.'
       },
       // ---- Logical Tier 1: Frontier Architecture, Spec, Planning & Review ----
       'opencode-go/glm-5.4': {
@@ -1884,7 +1884,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         return raw;
       }
       if (m.includes('carbon') || m === 'gemini-pro-orchestrator' || m === 'orchestrator-carbon') return 'gemini-4-carbon';
-      if (m.includes('hydrogen')) return 'gemini-4-hydrogen';
+      if (m.includes('helium') || m.includes('hydrogen')) return 'gemini-4-helium';
       if (m.includes('neon') || m.includes('neco') || m.includes('argon') || m === 'pro' || m === 'gemini-1.5-pro') return 'gemini-4-neon';
       const ocShortMatch = Object.keys(MODEL_SPECS).find(k => {
         if (!k.startsWith('opencode-go/')) return false;
@@ -2350,12 +2350,12 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="text-[9px] px-1 rounded bg-slate-800 text-slate-400 border border-slate-700">legacy</span>
           </span>
         `;
-      } else if (m.includes('hydrogen')) {
+      } else if (m.includes('helium') || m.includes('hydrogen')) {
         badge = `
           <span class="px-2 py-0.5 rounded text-[11px] font-mono border bg-cyan-950/60 text-cyan-300 border-cyan-500/40 flex items-center gap-1.5 inline-flex shadow-sm shadow-cyan-500/10" style="border-color: rgba(6, 182, 212, 0.4);">
             <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" style="background-color: #06b6d4;"></span>
             <span class="text-[10px] text-cyan-400">⚡</span>
-            <span class="font-bold">Gemini 4 Hydrogen</span>
+            <span class="font-bold">Gemini 4 Helium</span>
           </span>
         `;
       } else if (m.includes('opencode')) {
@@ -2984,10 +2984,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           cardBorder = 'border-rose-500/50 bg-gradient-to-br from-rose-950/40 to-slate-900 shadow-lg shadow-rose-500/15';
           titleColor = 'text-rose-300';
           accentGlow = 'glow-neon';
-        } else if (key === 'gemini-4-hydrogen') {
+        } else if (key === 'gemini-4-helium') {
           cardBorder = 'border-cyan-500/40 bg-gradient-to-br from-cyan-950/40 to-slate-900 shadow-lg shadow-cyan-500/10';
           titleColor = 'text-cyan-300';
-          accentGlow = 'glow-hydrogen';
+          accentGlow = 'glow-helium';
         } else if (isOpencodeModelId(key)) {
           cardBorder = 'border-amber-500/30 bg-gradient-to-br from-amber-950/30 to-slate-900';
           titleColor = 'text-amber-300';
@@ -3065,7 +3065,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       const cSpend = (models['gemini-4-carbon']?.cost_usd || 0);
       const nSpend = (models['gemini-4-neon']?.cost_usd || 0);
-      const hSpend = (models['gemini-4-hydrogen']?.cost_usd || 0);
+      const hSpend = (models['gemini-4-helium']?.cost_usd || 0) + (models['gemini-4-hydrogen']?.cost_usd || 0);
       let oSpend = 0;
       Object.keys(models).forEach(k => {
         if (isOpencodeModelId(k)) oSpend += (models[k]?.cost_usd || 0);
@@ -3081,8 +3081,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (barCarbon) { barCarbon.style.width = `${cPct}%`; barCarbon.title = `Carbon: ${formatMoneyUSD(cSpend)}`; }
       const barNeon = document.getElementById('bar-neon');
       if (barNeon) { barNeon.style.width = `${nPct}%`; barNeon.title = `Neon: ${formatMoneyUSD(nSpend)}`; }
-      const barHydrogen = document.getElementById('bar-hydrogen');
-      if (barHydrogen) { barHydrogen.style.width = `${hPct}%`; barHydrogen.title = `Hydrogen: ${formatMoneyUSD(hSpend)}`; }
+      const barHelium = document.getElementById('bar-helium');
+      if (barHelium) { barHelium.style.width = `${hPct}%`; barHelium.title = `Helium: ${formatMoneyUSD(hSpend)}`; }
       const barOpencode = document.getElementById('bar-opencode');
       if (barOpencode) { barOpencode.style.width = `${oPct}%`; barOpencode.title = `OpenCode Go: ${formatMoneyUSD(oSpend)}`; }
 
@@ -3090,8 +3090,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       if (legCarbon) legCarbon.textContent = `Carbon: ${formatMoneyUSD(cSpend)} (${cPct.toFixed(1)}%)`;
       const legNeon = document.getElementById('legend-neon');
       if (legNeon) legNeon.textContent = `Neon: ${formatMoneyUSD(nSpend)} (${nPct.toFixed(1)}%)`;
-      const legHydrogen = document.getElementById('legend-hydrogen');
-      if (legHydrogen) legHydrogen.textContent = `Hydrogen: ${formatMoneyUSD(hSpend)} (${hPct.toFixed(1)}%)`;
+      const legHelium = document.getElementById('legend-helium');
+      if (legHelium) legHelium.textContent = `Helium: ${formatMoneyUSD(hSpend)} (${hPct.toFixed(1)}%)`;
       const legOpencode = document.getElementById('legend-opencode');
       if (legOpencode) legOpencode.textContent = `OpenCode Go: ${formatMoneyUSD(oSpend)} (${oPct.toFixed(1)}%)`;
 
@@ -3164,7 +3164,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           const m = (t.model || '').toLowerCase();
           if (modelFilter === 'carbon' && !m.includes('carbon') && m !== 'gemini-pro-orchestrator' && m !== 'orchestrator-carbon') return false;
           if (modelFilter === 'neon' && !m.includes('neon') && !m.includes('neco') && !m.includes('argon') && m !== 'pro' && m !== 'gemini-1.5-pro') return false;
-          if (modelFilter === 'hydrogen' && !m.includes('hydrogen')) return false;
+          if (modelFilter === 'helium' && !m.includes('helium') && !m.includes('hydrogen')) return false;
           if (modelFilter === 'opencode' && !isOpencodeModelId(m)) return false;
           if (modelFilter === 'desktop' && !m.includes('desktop')) return false;
         }
@@ -3341,7 +3341,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       });
       md.push("");
       md.push("## 2. Compliance & Verification Signatures");
-      md.push("- **Model Taxonomy**: Verified AGY Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Hydrogen, and 18 curated + dynamically discovered OpenCode Go CLI models pricing and Go allowances.");
+      md.push("- **Model Taxonomy**: Verified AGY Gemini 4 Carbon, Neon ($3.00/$15.00/$0.15, 95% cache savings), Helium, and 18 curated + dynamically discovered OpenCode Go CLI models pricing and Go allowances.");
       md.push("- **Disjoint Scope Verification**: Verified non-overlapping parallel builder workspaces.");
       md.push("- **Mission Status**: PASS (Automated Audit Signoff)");
       md.push("");
@@ -3622,7 +3622,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const plan = state.opencodePlan || 'go';
       const allowAmt = spec.go_monthly_usage?.[plan] ?? spec.allowance ?? null;
       const tier = spec.tier || 'opencode_swe';
-      const fallback = (tier === 'opencode_frontier' || tier === 'opencode_reasoning') ? 'gemini-4-neon' : 'gemini-4-hydrogen';
+      const fallback = (tier === 'opencode_frontier' || tier === 'opencode_reasoning') ? 'gemini-4-neon' : 'gemini-4-helium';
       const rateIn = spec.rates?.in ?? 0;
       const costTier = rateIn >= 1.9 ? '$$$$' : (rateIn >= 0.4 ? '$$$' : (rateIn >= 0.14 ? '$$' : '$'));
       const rotNote = rotatedFrom ? ` [rotated from ${rotatedFrom.replace('opencode-go/', '')} (${rotationReason})]` : '';
@@ -3669,7 +3669,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const opencodeModeRequested = ['opencode_first', 'opencode_only', 'offload_heavy_to_opencode', 'hybrid_opencode'].includes(budget) || preferOpencode;
       const effectiveOcTarget = opencodeModeRequested ? 1.0 : ocTargetShare;
 
-      let model = 'gemini-4-hydrogen';
+      let model = 'gemini-4-helium';
       let effort = null;
       let tier = 'high_throughput';
       let rationale = '';
@@ -3733,7 +3733,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
       // =========================================================================
       // RULE 2: 3-STAGE SWE CIRCUIT BREAKER ESCALATION
-      // (Retry 0: Hydrogen -> Retry 1: Hydrogen xhigh -> Retry 2: Neon high -> Retry 3+: Carbon high)
+      // (Retry 0: Helium -> Retry 1: Helium xhigh -> Retry 2: Neon high -> Retry 3+: Carbon high)
       // =========================================================================
       else if (retries >= 3) {
         model = 'gemini-4-carbon';
@@ -3748,16 +3748,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         model = 'gemini-4-neon';
         effort = comp === 'high' ? 'xhigh' : 'high';
         tier = 'mid_frontier';
-        rationale = `3-Stage Circuit Breaker Stage 2 (2 retries): escalated from Gemini 4 Hydrogen to Gemini 4 Neon (${effort} effort, #1 Coding Agent) with 32% lower cost & 2x speed vs Carbon.`;
+        rationale = `3-Stage Circuit Breaker Stage 2 (2 retries): escalated from Gemini 4 Helium to Gemini 4 Neon (${effort} effort, #1 Coding Agent) with 32% lower cost & 2x speed vs Carbon.`;
         costTier = '$$$';
         fallback = 'gemini-4-carbon';
-        cbMeta = { status: 'escalated_neon', stage: 2, retries: retries, retry_count: retries, escalated_from: 'gemini-4-hydrogen', escalate_to: 'gemini-4-carbon' };
+        cbMeta = { status: 'escalated_neon', stage: 2, retries: retries, retry_count: retries, escalated_from: 'gemini-4-helium', escalate_to: 'gemini-4-carbon' };
       }
       else if (retries === 1) {
-        model = 'gemini-4-hydrogen';
+        model = 'gemini-4-helium';
         effort = 'xhigh';
         tier = 'high_throughput';
-        rationale = 'Circuit breaker Stage 1 self-heal (retry #1): elevated to Gemini 4 Hydrogen (xhigh) before Stage 2 Gemini 4 Neon escalation.';
+        rationale = 'Circuit breaker Stage 1 self-heal (retry #1): elevated to Gemini 4 Helium (xhigh) before Stage 2 Gemini 4 Neon escalation.';
         costTier = '$$$';
         fallback = 'gemini-4-neon';
         cbMeta = { status: 'retrying', stage: 1, retries: retries, retry_count: retries, max_self_retries: 1, escalate_to: 'gemini-4-neon' };
@@ -3776,7 +3776,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       // =========================================================================
       // RULE 1.5: 60% CONDITIONAL DESKTOP PEER OFFLOAD GATE ($0 API BURN)
       // Only active when desktop_available=true, budget != 'api_only', !queue_busy.
-      // When unchecked or api_only, 100% pure Neon/Hydrogen/Carbon routing.
+      // When unchecked or api_only, 100% pure Neon/Helium/Carbon routing.
       // =========================================================================
       else if (
         !isApiOnly
@@ -3820,17 +3820,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           costTier = '$$$';
           fallback = 'gemini-4-carbon';
         } else if (['speed_first', 'latency_sensitive'].includes(budget) && agent === 'code-reviewer' && comp !== 'high') {
-          model = 'gemini-4-hydrogen';
+          model = 'gemini-4-helium';
           effort = 'xhigh';
           tier = 'high_throughput';
-          rationale = 'Rapid code review in speed-first mode dispatched to Gemini 4 Hydrogen with maximum reasoning depth (xhigh).' + desktopNote;
+          rationale = 'Rapid code review in speed-first mode dispatched to Gemini 4 Helium with maximum reasoning depth (xhigh).' + desktopNote;
           costTier = '$$$';
           fallback = 'gemini-4-neon';
         } else if (['cost_saving', 'cost_first'].includes(budget) && agent !== 'orchestrator') {
-          model = 'gemini-4-hydrogen';
+          model = 'gemini-4-helium';
           effort = 'xhigh';
           tier = 'high_throughput';
-          rationale = 'Cost-saving planning/review dispatched to Gemini 4 Hydrogen (xhigh effort, 50% lower token rate).' + desktopNote;
+          rationale = 'Cost-saving planning/review dispatched to Gemini 4 Helium (xhigh effort, >40% fewer output tokens, 50% lower token rate).' + desktopNote;
           costTier = '$$';
           fallback = 'gemini-4-neon';
         } else {
@@ -3839,7 +3839,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           tier = 'mid_frontier';
           rationale = 'Orchestration, specification, planning, 5-axis review, debugging, or multi-file refactor (>=4 files) dispatched to Gemini 4 Neon (#1 Coding Agent, 65.2% Terminal-Bench, 95% cache savings).' + desktopNote;
           costTier = '$$$';
-          fallback = 'gemini-4-hydrogen';
+          fallback = 'gemini-4-helium';
         }
       }
       // =========================================================================
@@ -3851,10 +3851,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         || ['speed_first', 'latency_sensitive'].includes(budget)
       ) {
         if (budget === 'cost_saving' || budget === 'cost_first') {
-          model = 'gemini-4-hydrogen';
+          model = 'gemini-4-helium';
           effort = ['scout', 'codebase-researcher'].includes(agent) ? 'low' : 'medium';
           tier = 'high_throughput';
-          rationale = 'Bounded code implementation or testing in cost-saving mode dispatched to Gemini 4 Hydrogen (cheapest AGY API tier).' + desktopNote + ocSpilloverNote;
+          rationale = 'Bounded code implementation or testing in cost-saving mode dispatched to Gemini 4 Helium (>40% fewer output tokens, cheapest AGY API tier).' + desktopNote + ocSpilloverNote;
           costTier = '$$$';
           fallback = 'gemini-4-neon';
         } else if (budget === 'quality_first' && comp === 'medium') {
@@ -3863,13 +3863,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           tier = 'mid_frontier';
           rationale = 'Parallel code implementation in quality-first mode dispatched to Gemini 4 Neon (high effort) for maximum SWE accuracy.' + desktopNote;
           costTier = '$$$';
-          fallback = 'gemini-4-hydrogen';
+          fallback = 'gemini-4-helium';
         } else {
-          model = 'gemini-4-hydrogen';
+          model = 'gemini-4-helium';
           effort = comp === 'medium' ? 'high' : 'medium';
           cbMeta = { status: 'active', stage: 0, retry_count: retries, max_self_retries: 2, escalate_to: 'gemini-4-neon' };
           tier = 'high_throughput';
-          rationale = 'Bounded parallel code implementation, testing, or reconnaissance dispatched to Gemini 4 Hydrogen for 2.5x speed and 198 tok/s throughput.' + desktopNote + ocSpilloverNote;
+          rationale = 'Bounded parallel code implementation, testing, or reconnaissance dispatched to Gemini 4 Helium (>40% fewer output tokens, up to 2x faster coding loops).' + desktopNote + ocSpilloverNote;
           costTier = '$$$';
           fallback = 'gemini-4-neon';
         }
@@ -3878,10 +3878,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       // RULE 5: MICRO-TIER / TELEMETRY / DOCS / FORMATTING
       // =========================================================================
       else {
-        model = 'gemini-4-hydrogen';
+        model = 'gemini-4-helium';
         effort = 'low';
         tier = 'high_throughput';
-        rationale = 'Low-complexity telemetry, doc formatting, or micro-task dispatched to Gemini 4 Hydrogen (low).' + desktopNote + ocSpilloverNote;
+        rationale = 'Low-complexity telemetry, doc formatting, or micro-task dispatched to Gemini 4 Helium (low).' + desktopNote + ocSpilloverNote;
         costTier = '$$$';
         fallback = 'gemini-4-neon';
       }
@@ -3957,7 +3957,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             cbTitle.className = 'font-bold text-rose-300';
             cbTitle.textContent = '✦ 3-STAGE CIRCUIT BREAKER ESCALATED → GEMINI 4 NEON (Stage 2 · 2 Failures)';
           }
-          if (cbDesc) cbDesc.textContent = `Escalated from Gemini 4 Hydrogen to Gemini 4 Neon (${(rec.reasoning_effort || 'HIGH').toUpperCase()} effort, #1 Coding Agent) — 32% lower cost & 2x speed before Carbon frontier trip.`;
+          if (cbDesc) cbDesc.textContent = `Escalated from Gemini 4 Helium to Gemini 4 Neon (${(rec.reasoning_effort || 'HIGH').toUpperCase()} effort, #1 Coding Agent) — 32% lower cost & 2x speed before Carbon frontier trip.`;
         } else if (isRetrying) {
           cbBanner.classList.remove('hidden');
           cbBanner.className = 'p-3 rounded-lg border border-amber-500/50 bg-amber-950/40 text-xs font-mono flex items-start space-x-2.5 shadow-md shadow-amber-500/10';
@@ -3966,7 +3966,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             cbTitle.className = 'font-bold text-amber-300';
             cbTitle.textContent = '⚡ FAST SELF-HEALING RETRY (Stage 1 · Retry #1)';
           }
-          if (cbDesc) cbDesc.textContent = `Attempting rapid self-healing on Gemini 4 Hydrogen with elevated reasoning effort [${(rec.reasoning_effort || 'XHIGH').toUpperCase()}]. Next failure escalates to Gemini 4 Neon.`;
+          if (cbDesc) cbDesc.textContent = `Attempting rapid self-healing on Gemini 4 Helium with elevated reasoning effort [${(rec.reasoning_effort || 'XHIGH').toUpperCase()}]. Next failure escalates to Gemini 4 Neon.`;
         } else {
           cbBanner.classList.add('hidden');
         }

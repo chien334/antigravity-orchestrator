@@ -127,8 +127,8 @@ if [[ -d "$SCRIPT_DIR/packages/orchestrator/rules" ]]; then
     cp -r "$SCRIPT_DIR/packages/orchestrator/rules/"* "$GLOBAL_TOOLS_DIR/rules/"
 fi
 echo -e "    -> Installed Orchestrator Modules: (__init__.py, models.py, router.py, desktop_worker.py, opencode_worker.py, dashboard.py, server.py, client.py)"
-PYTHONPATH="$GLOBAL_TOOLS_DIR" python3 -c "import models, router, desktop_worker, opencode_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 3 and 'gemini-4-argon' not in models.MODEL_REGISTRY and len(models.OPENCODE_MODELS) == 18" 2>/dev/null || {
-    echo -e "${RED}[X] Failed to verify orchestrator, desktop_worker & opencode_worker module imports (3 AGY models + 18 OpenCode models) in $GLOBAL_TOOLS_DIR.${NC}"
+PYTHONPATH="$GLOBAL_TOOLS_DIR" python3 -c "import models, router, desktop_worker, opencode_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 3 and 'gemini-4-argon' not in models.MODEL_REGISTRY and len(models.OPENCODE_MODELS) == 18 and 'gemini-4-helium' in models.MODEL_REGISTRY and 'gemini-4-hydrogen' not in models.MODEL_REGISTRY" 2>/dev/null || {
+    echo -e "${RED}[X] Failed to verify orchestrator, desktop_worker & opencode_worker module imports (3 AGY models incl. gemini-4-helium with legacy gemini-4-hydrogen retired + 18 OpenCode models) in $GLOBAL_TOOLS_DIR.${NC}"
     exit 1
 }
 echo -e "${GREEN}[✓] Global configurations & tools installed successfully!${NC}"

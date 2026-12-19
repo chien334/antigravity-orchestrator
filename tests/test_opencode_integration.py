@@ -14,7 +14,7 @@ Covers:
    /api/analytics/models, /api/audit/export), N-worker pool overlap, linked task sync + zero
    double-counting, monthly spend ledger, and secret policy
 5. OrchestratorClient SDK and client.py CLI commands (4-mode preflight, offline probe,
-   --task --agent --sync command templates, hydrogen->inherit mapping, allowance totals text)
+   --task --agent --sync command templates, helium/hydrogen->inherit mapping, allowance totals text)
 """
 
 from __future__ import annotations
@@ -469,7 +469,7 @@ class TestOpenCodeRouter(unittest.TestCase):
         rec_balanced = recommend_model(
             agent_type="builder", complexity="medium", desktop_available=False, opencode_available=True, at_utc=OFF_PEAK_UTC,
         )["recommendation"]
-        self.assertEqual(rec_balanced["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_balanced["model"], "gemini-4-helium")
         self.assertEqual(rec_balanced["opencode_spillover_reason"], "profile_balanced_agy")
 
         rec_sec = recommend_model(
@@ -2439,7 +2439,8 @@ class TestOpenCodeServerRESTAndCLI(unittest.TestCase):
             GLOBAL_STORE.unsubscribe(sub_q)
 
     def test_preflight_4_modes_offline_probe_commands_and_cli_totals(self):
-        # Verify hydrogen -> inherit mapping
+        # Verify helium -> inherit mapping (and legacy hydrogen -> inherit backward compatibility)
+        self.assertEqual(_map_api_model_to_invoke_subagent("gemini-4-helium"), "inherit")
         self.assertEqual(_map_api_model_to_invoke_subagent("gemini-4-hydrogen"), "inherit")
         self.assertEqual(_map_api_model_to_invoke_subagent("gemini-4-neon"), "pro")
         self.assertEqual(_map_api_model_to_invoke_subagent("gemini-4-carbon"), "pro")
@@ -2502,7 +2503,7 @@ class TestOpenCodeServerRESTAndCLI(unittest.TestCase):
             self.assertTrue(pf_desk["desktop_ready"])
             self.assertFalse(pf_desk["opencode_ready"])
 
-        # Mode 3: HYBRID_OPENCODE + --task --agent --sync command templates + hydrogen->inherit
+        # Mode 3: HYBRID_OPENCODE + --task --agent --sync command templates + helium->inherit
         # 4 tasks * 0.45 share = round(1.8) = 2 Channel C slots (PF-MIMO + PF-OC-1), 2 Channel B slots
         tasks = [
             {"task_id": "PF-OC-1", "agent_type": "builder", "complexity": "medium", "file_count": 5},
@@ -2534,7 +2535,7 @@ class TestOpenCodeServerRESTAndCLI(unittest.TestCase):
             self.assertNotIn("--reasoning-effort", cmd_mimo)
 
             ch_b_by_id = {t["task_id"]: t for t in pf_oc["channel_b_tasks"]}
-            self.assertEqual(ch_b_by_id["PF-AGY-H"]["model"], "gemini-4-hydrogen")
+            self.assertEqual(ch_b_by_id["PF-AGY-H"]["model"], "gemini-4-helium")
             self.assertEqual(ch_b_by_id["PF-AGY-H"]["invoke_subagent_model"], "inherit")
 
             # Mode 4a: budget_mode="api_only" forces API_ONLY_100

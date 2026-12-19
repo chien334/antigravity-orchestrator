@@ -2,7 +2,7 @@
 """
 Multi-Agent Orchestrator Client
 Python library and CLI utility for sending telemetry, task updates, and logs to the Orchestrator Server.
-Features Gemini 4 Carbon, Gemini 4 Neon (#1 SWE Coding Agent), Gemini 4 Hydrogen,
+Features Gemini 4 Carbon, Gemini 4 Neon (#1 SWE Coding Agent), Gemini 4 Helium,
 and OpenCode Go CLI channel: smart SWE model routing, 3-Stage Circuit Breaker escalation,
 DAG ready-queue querying, model analytics, and audit exporting.
 """
@@ -287,11 +287,11 @@ def _resolve_allowance_totals(
 def _map_api_model_to_invoke_subagent(model_name: str) -> str:
     """Map AGY API model IDs to Antigravity invoke_subagent Model choices.
 
-    Bounded Hydrogen workers run on ``inherit`` (`gemini-4-hydrogen`), while
+    Bounded Helium workers run on ``inherit`` (`gemini-4-helium`), while
     Carbon, Neon, and explicit ``pro`` models map to ``pro``.
     """
     lower = (model_name or "").strip().lower()
-    if "hydrogen" in lower or "inherit" in lower:
+    if "helium" in lower or "hydrogen" in lower or "inherit" in lower:
         return "inherit"
     if any(k in lower for k in ("carbon", "neon", "pro")):
         return "pro"
@@ -541,7 +541,7 @@ def format_preflight_text(res: dict) -> str:
             '  - Channel B `invoke_subagent` routing:\n'
             '    * `Model="pro"` [Gemini 4 Carbon / Neon]: '
             'security-auditor (Rule 1), CB Stage 2/3, critical complexity, multi-file builder (>=4 files)\n'
-            '    * `Model="inherit"` [Gemini 4 Hydrogen]: '
+            '    * `Model="inherit"` [Gemini 4 Helium]: '
             'bounded builder (<=3 files), test-engineer, scout, code-simplifier, doc-generator, CB Stage 1'
         )
     else:
@@ -552,7 +552,7 @@ def format_preflight_text(res: dict) -> str:
             'security-auditor, spec-engineer, task-planner, code-reviewer, debugger, multi-file builder (>=4 files)'
         )
         lines.append(
-            '    * `Model="inherit"` [Gemini 4 Hydrogen]: '
+            '    * `Model="inherit"` [Gemini 4 Helium]: '
             'bounded builder (<=3 files), test-engineer, scout, code-simplifier, doc-generator'
         )
 
@@ -575,7 +575,7 @@ def format_preflight_text(res: dict) -> str:
         lines.append("")
         lines.append("--- CHANNEL B: AGY Subagents (Concurrent Fan-Out & Rule 1 Security) ---")
         lines.append("  Execution Tool: `invoke_subagent` (launched concurrently in the same turn)")
-        lines.append('  - Bounded parallel builders (<=3 files), test-engineer, scout, CB Stage 1: `invoke_subagent(Model="inherit", ...)` (Gemini 4 Hydrogen)')
+        lines.append('  - Bounded parallel builders (<=3 files), test-engineer, scout, CB Stage 1: `invoke_subagent(Model="inherit", ...)` (Gemini 4 Helium)')
         lines.append(
             '  - Rule 1 critical security audits (`security-auditor`, `has_security_impact`, `critical` complexity)\n'
             '    & Circuit Breaker Stage 2/3 escalations: `invoke_subagent(Model="pro", ...)` (Gemini 4 Carbon / Neon)'
@@ -1678,7 +1678,7 @@ def main():
         default=None,
         help=(
             "Assigned Model (e.g. gemini-4-neon, neon, gemini-4-carbon, carbon, "
-            "gemini-4-hydrogen, hydrogen, opencode-go/glm-5.3, opencode-go/kimi-k3.1-pro, "
+            "gemini-4-helium, helium, opencode-go/glm-5.3, opencode-go/kimi-k3.1-pro, "
             "opencode-go/deepseek-v4-pro, opencode-go/deepseek-v4.1-flash, "
             "opencode-go/glm-5.3-flash, opencode-go/hy4-flash, gemini-desktop-app)"
         ),
@@ -1795,7 +1795,7 @@ def main():
         dest="retry_count",
         type=int,
         default=0,
-        help="Prior failure retry count for 3-Stage Circuit Breaker (0=Hydrogen, 1=Hydrogen xhigh, 2=Neon high, 3+=Carbon high, default: 0)",
+        help="Prior failure retry count for 3-Stage Circuit Breaker (0=Helium, 1=Helium xhigh, 2=Neon high, 3+=Carbon high, default: 0)",
     )
     rec_desktop_group = recommend_parser.add_mutually_exclusive_group()
     rec_desktop_group.add_argument(
@@ -2513,12 +2513,12 @@ def main():
                 note = ""
                 if "neon" in m_id.lower():
                     note = "* #1 SWE Coding Agent | 95% cache savings"
-                elif "hydrogen" in m_id.lower():
-                    note = "198 tok/s fast workers | 95% cache savings"
+                elif "helium" in m_id.lower() or "hydrogen" in m_id.lower():
+                    note = ">40% fewer output tokens | 2x faster coding loops | 95% cache savings"
                 elif "carbon" in m_id.lower():
                     note = "Frontier security & CB Stage 3"
                 print(f"{m_id:<24} {m_data.get('tier', ''):<18} {rate_str:<32} {efforts:<28} {note}")
-            print("\n3-Stage Circuit Breaker: Retry 0=Hydrogen -> Retry 1=Hydrogen(xhigh) -> Retry 2=Gemini 4 Neon(high) -> Retry 3+=Gemini 4 Carbon(high)")
+            print("\n3-Stage Circuit Breaker: Retry 0=Helium -> Retry 1=Helium(xhigh) -> Retry 2=Gemini 4 Neon(high) -> Retry 3+=Gemini 4 Carbon(high)")
             external_workers = res.get("external_workers", {})
             if external_workers:
                 print("\n=== External Workers ===")
@@ -2640,7 +2640,7 @@ def main():
                     s_lbl = f"Stage {stage if stage is not None else 2}/3 | "
                     print(
                         f"Circuit Breaker:   ESCALATED_NEON ({s_lbl}retry #{retries}, "
-                        f"escalated from: {cb.get('escalated_from', 'gemini-4-hydrogen')}, "
+                        f"escalated from: {cb.get('escalated_from', 'gemini-4-helium')}, "
                         f"next trip: {cb.get('escalate_to', 'gemini-4-carbon')})"
                     )
                 elif cb_status == "retrying":

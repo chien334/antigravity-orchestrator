@@ -164,21 +164,30 @@ MODEL_REGISTRY: dict[str, dict] = {
         ],
     },
 
-    # 3. Tier 3: Gemini 4 Hydrogen (High-Throughput Workhorse)
-    "gemini-4-hydrogen": {
-        "canonical_name": "gemini-4-hydrogen",
+    # 3. Tier 3: Gemini 4 Helium (High-Efficiency Workhorse)
+    "gemini-4-helium": {
+        "canonical_name": "gemini-4-helium",
         "aliases": [
+            "helium",
+            "gemini-helium",
+            "gemini-4-helium-preview",
+            "gemini-4-helium-low",
+            "gemini-4-helium-medium",
+            "gemini-4-helium-high",
+            "gemini-4-helium-xhigh",
+            # Legacy Gemini 4 Hydrogen aliases (preserved for historical SQLite/telemetry compatibility)
             "hydrogen",
             "gemini-hydrogen",
+            "gemini-4-hydrogen",
             "gemini-4-hydrogen-preview",
             "gemini-4-hydrogen-low",
             "gemini-4-hydrogen-medium",
             "gemini-4-hydrogen-high",
             "gemini-4-hydrogen-xhigh",
         ],
-        "display_name": "Gemini 4 Hydrogen",
+        "display_name": "Gemini 4 Helium",
         "tier": "high_throughput",
-        "description": "Ultra-fast, high-throughput agentic workhorse for parallel code generation, testing, and scouting (198 tok/s, 2.5x speed)",
+        "description": "High-efficiency, token-saving agentic workhorse for parallel code generation, testing, and scouting (>40% fewer output tokens, up to 2x faster coding loops)",
         "rates": {"in": 1.50, "out": 7.50, "cache": 0.075},  # USD per 1M tokens
         "supported_reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "default_reasoning_effort": "medium",
@@ -188,7 +197,7 @@ MODEL_REGISTRY: dict[str, dict] = {
             "border": "border-cyan-500/40",
             "text": "text-cyan-300",
             "dot": "bg-cyan-400",
-            "label": "Gemini 4 Hydrogen",
+            "label": "Gemini 4 Helium",
         },
         "target_personas": [
             "builder",
@@ -968,14 +977,22 @@ PRICING_TABLE: dict[str, dict] = {
     "gemini-1.5-pro": MODEL_REGISTRY["gemini-4-neon"]["rates"],
     "gemini-pro-orchestrator-argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
     "orchestrator-argon": MODEL_REGISTRY["gemini-4-neon"]["rates"],
-    "hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-hydrogen": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen-preview": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen-low": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen-medium": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen-high": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
-    "gemini-4-hydrogen-xhigh": MODEL_REGISTRY["gemini-4-hydrogen"]["rates"],
+    "helium": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-helium": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium-preview": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium-low": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium-medium": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium-high": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-helium-xhigh": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "hydrogen": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-hydrogen": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen-preview": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen-low": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen-medium": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen-high": MODEL_REGISTRY["gemini-4-helium"]["rates"],
+    "gemini-4-hydrogen-xhigh": MODEL_REGISTRY["gemini-4-helium"]["rates"],
     "gemini-desktop-app": EXTERNAL_WORKERS["gemini-desktop-app"]["rates"],
     "desktop": EXTERNAL_WORKERS["gemini-desktop-app"]["rates"],
     "gemini-app": EXTERNAL_WORKERS["gemini-desktop-app"]["rates"],
@@ -1705,7 +1722,7 @@ def get_model_metadata(model: str | None) -> dict:
 def validate_reasoning_effort(model: str | None, effort: str | None, clamp: bool = False) -> tuple[bool, str | None]:
     """
     Validate reasoning effort for a model.
-    'xhigh' is natively allowed on gemini-4-neon and gemini-4-hydrogen.
+    'xhigh' is natively allowed on gemini-4-neon and gemini-4-helium.
     For Carbon:
       - If clamp=True: clamps 'xhigh' -> 'high'.
       - If clamp=False: returns (False, None) for 'xhigh' on models not supporting it.

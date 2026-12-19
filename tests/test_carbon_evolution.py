@@ -487,7 +487,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         p2 = {
             "task_id": "TASK-INV-EFFORT",
             "agent_type": "builder",
-            "model": "gemini-4-hydrogen",
+            "model": "gemini-4-helium",
             "reasoning_effort": "super_saiyan",
             "status": "pending",
         }
@@ -548,7 +548,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertEqual(rec2_bal["reasoning_effort"], "medium")
         self.assertEqual(rec2_bal["tier"], "swe_frontier")
 
-        # 3. Medium complexity / Builder in balanced mode -> Hydrogen high (high_throughput)
+        # 3. Medium complexity / Builder in balanced mode -> Helium high (high_throughput)
         status, _, d3 = self._post("/api/router/recommend", {
             "agent_type": "builder",
             "complexity": "medium",
@@ -557,11 +557,11 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         rec3 = d3["recommendation"]
-        self.assertEqual(rec3["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec3["model"], "gemini-4-helium")
         self.assertEqual(rec3["reasoning_effort"], "high")
         self.assertEqual(rec3["tier"], "high_throughput")
 
-        # In cost_saving mode (OpenCode disabled), Builder falls back to Hydrogen medium
+        # In cost_saving mode (OpenCode disabled), Builder falls back to Helium medium
         status, _, d3_cost = self._post("/api/router/recommend", {
             "agent_type": "builder",
             "complexity": "medium",
@@ -571,11 +571,11 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         rec3_cost = d3_cost["recommendation"]
-        self.assertEqual(rec3_cost["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec3_cost["model"], "gemini-4-helium")
         self.assertEqual(rec3_cost["reasoning_effort"], "medium")
         self.assertEqual(rec3_cost["tier"], "high_throughput")
 
-        # 4. Low complexity / Simplifier -> Hydrogen low (cheapest AGY fallback when OpenCode disabled)
+        # 4. Low complexity / Simplifier -> Helium low (cheapest AGY fallback when OpenCode disabled)
         status, _, d4 = self._post("/api/router/recommend", {
             "agent_type": "code-simplifier",
             "complexity": "low",
@@ -584,7 +584,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         rec4 = d4["recommendation"]
-        self.assertEqual(rec4["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec4["model"], "gemini-4-helium")
         self.assertEqual(rec4["reasoning_effort"], "low")
         self.assertEqual(rec4["tier"], "high_throughput")
 
@@ -671,7 +671,7 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         })
         self._post("/api/tasks", {
             "task_id": "TASK-F1",
-            "model": "gemini-4-hydrogen",
+            "model": "gemini-4-helium",
             "status": "completed",
             "input_tokens": 100000,
             "output_tokens": 20000,
@@ -698,8 +698,8 @@ class TestCarbonRESTEndpoints(unittest.TestCase):
         self.assertGreater(neon["cost_usd"], 0.0)
         self.assertGreater(neon["cost_vnd"], 0)
 
-        hydrogen = models["gemini-4-hydrogen"]
-        self.assertEqual(hydrogen["task_count"], 1)
+        helium = models["gemini-4-helium"]
+        self.assertEqual(helium["task_count"], 1)
 
         summary = data["summary"]
         self.assertGreater(summary["total_spend_usd"], 0.0)
@@ -876,14 +876,14 @@ class TestCarbonSDKAndCLI(unittest.TestCase):
             desktop_available=False, opencode_available=False,
         )
         self.assertEqual(rec2["status"], "ok")
-        self.assertEqual(rec2["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec2["recommendation"]["model"], "gemini-4-helium")
 
         rec2_cost = client.recommend(
             agent_type="builder", complexity="medium", budget_mode="cost_saving",
             desktop_available=False, opencode_available=False,
         )
         self.assertEqual(rec2_cost["status"], "ok")
-        self.assertEqual(rec2_cost["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec2_cost["recommendation"]["model"], "gemini-4-helium")
         self.assertEqual(rec2_cost["recommendation"]["reasoning_effort"], "medium")
 
         # 4. next_ready() and alias get_ready_tasks()

@@ -6075,7 +6075,7 @@ class MockGeminiDriver(BaseDesktopDriver):
             "## Risks & Edge Cases\n"
             "- Simulated via `MockGeminiDriver`; verify against live desktop GUI before production rollout.\n\n"
             "## Actionable Recommendations\n"
-            "- Review generated Markdown artifact and route mutations to `gemini-4-hydrogen`."
+            "- Review generated Markdown artifact and route mutations to `gemini-4-helium`."
         )
 
         if "[MOCK_CHROME]" in framed_prompt:

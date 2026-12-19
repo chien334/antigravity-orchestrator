@@ -44,7 +44,7 @@ description: Stage 1 Spec Workflow - Triple-Channel requirements analysis produc
 - **Source**: User request, bug description, or feature brief.
 - **Context Provided**:
   * Functional goals and business constraints.
-  * Codebase pointers gathered via fast `gemini-4-hydrogen` scouts (`invoke_subagent(Model="inherit")`) or Channel C OpenCode Go CLI (`client.py opencode-dispatch --model opencode-go/hy4-flash --task <ID> --agent scout --workspace . --sync`) under the **Scout-Then-Architect** pattern (or mounted directly in `Gemini.app` Task mode via `--workspace .`).
+  * Codebase pointers gathered via token-efficient `gemini-4-helium` scouts (`invoke_subagent(Model="inherit")`) or Channel C OpenCode Go CLI (`client.py opencode-dispatch --model opencode-go/hy4-flash --task <ID> --agent scout --workspace . --sync`) under the **Scout-Then-Architect** pattern (or mounted directly in `Gemini.app` Task mode via `--workspace .`).
 
 ---
 

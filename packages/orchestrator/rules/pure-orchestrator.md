@@ -20,7 +20,7 @@ The **Main Orchestrator Agent** operates strictly as an Executive Coordinator an
 2. **Triple-Channel Fire & Delegate (Hybrid 45% OpenCode + 55% AGY, ~60% Desktop, or 100% AGY Fallback)**:
    - **Channel A (`gemini-desktop-app`, ~60% when ready)**: Dispatch via `run_command` (`WaitMsBeforeAsync: 500`) calling `python3 ~/.gemini/tools/orchestrator/client.py desktop-ask --task <ID> --agent <ROLE> --workspace . [--allow-edits] --prompt "..."` (max 1 task per `parallel_group`).
    - **Channel B (`AGY Subagents`, concurrent in the same turn)**: Dispatch via `invoke_subagent`:
-     - `Model="inherit"` (`gemini-4-hydrogen` `198 tok/s`) for bounded parallel builders (`<= 3` files), `test-engineer`, `scout`, and Circuit Breaker Stage 1 (`retry_count == 1`, `xhigh`).
+     - `Model="inherit"` (`gemini-4-helium` — token-saving high-efficiency workhorse: `>40%` fewer output tokens at `$1.50 / $7.50 / $0.075`; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`) for bounded parallel builders (`<= 3` files), `test-engineer`, `scout`, and Circuit Breaker Stage 1 (`retry_count == 1`, `xhigh`).
      - `Model="pro"` (`gemini-4-neon`) for multi-file slices (`>= 4` files), spillover, and Circuit Breaker Stage 2/3.
      - **Rule 1 Security Lock**: `security-auditor`, `has_security_impact`, security/auth/crypto/OWASP/CVE scopes, `debugger (critical)` -> ALWAYS `invoke_subagent(Model="pro")` with **`gemini-4-carbon` (`high`)** — NEVER OpenCode or Desktop.
    - **Channel C (`OpenCode Go CLI`, parallel 4-worker pool `max_concurrency=4`, default share `ORCHESTRATOR_OPENCODE_SHARE=0.45`)**:
@@ -34,11 +34,11 @@ The **Main Orchestrator Agent** operates strictly as an Executive Coordinator an
      - `TRIPLE_CHANNEL`: Launch Channel A (`desktop-ask`) + Channel B (`invoke_subagent`) + Channel C (`opencode-dispatch --task --agent --sync`) concurrently.
      - `HYBRID_60_DESKTOP`: Hard invariant — never route `spec-engineer`, `task-planner`, `code-reviewer`, `doc-generator`, non-critical `debugger`, `performance-auditor`, or a wave's primary heavy `builder` to AGY `invoke_subagent`; use Channel A + Channel B/OpenCode.
      - `HYBRID_OPENCODE`: Run Channel C (~45%) + Channel B AGY Subagents (~55%) in parallel.
-     - `API_ONLY_100`: Dispatch 100% via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon/Hydrogen roles) with Channel C fallback only if available; `--no-opencode` / `--budget-mode api_only` forces this mode.
+     - `API_ONLY_100`: Dispatch 100% via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon/Helium roles) with Channel C fallback only if available; `--no-opencode` / `--budget-mode api_only` forces this mode.
    - **End Turn Immediately**: Yield turn after launching workers. Never poll or sleep; Reactive Wakeup resumes execution when tasks finish.
 
 3. **Rule 2 Circuit Breaker & Retry Invariants**:
-   - `retry_count >= 1` remains 100% on AGY API: Stage 1 `gemini-4-hydrogen` (`inherit`, `xhigh`), Stage 2 `gemini-4-neon` (`pro`, `high`), Stage 3 `gemini-4-carbon` (`pro`, `high`). Never offload retries to Desktop or OpenCode.
+   - `retry_count >= 1` remains 100% on AGY API: Stage 1 `gemini-4-helium` (`inherit`, `xhigh`), Stage 2 `gemini-4-neon` (`pro`, `high`), Stage 3 `gemini-4-carbon` (`pro`, `high`). Never offload retries to Desktop or OpenCode.
 
 4. **Subagent Execution & Reporting Responsibility**:
    - Each worker operates in an isolated context/workspace slice and updates progress via `client.py update`.

@@ -34,7 +34,7 @@ Start full-session Multi-Agent Orchestrator mode:
          `python3 ~/.gemini/tools/orchestrator/client.py desktop-ask --task <TASK_ID> --agent builder --workspace . --allow-edits --prompt "<BOUNDED_PROMPT>"`
        - **Parallel-Group Mutex Invariant**: Dispatch **at most 1** task per `parallel_group` to `desktop-ask` so `Gemini.app`'s single-window lock NEVER serializes sibling workers.
      - **Channel B (`AGY Subagents` — ~55% of non-security API-fleet work, concurrent in the same turn)**:
-       - Sibling parallel `builder` (`<=3` files), `test-engineer`, `scout` -> `invoke_subagent(Model="inherit")` (**Gemini 4 Hydrogen** `198 tok/s`).
+       - Sibling parallel `builder` (`<=3` files), `test-engineer`, `scout` -> `invoke_subagent(Model="inherit")` (**Gemini 4 Helium** — token-saving high-efficiency workhorse, `>40%` fewer output tokens, `$1.50 / $7.50 / $0.075`; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`).
        - Non-security strong personas, `>=4`-file builders, Circuit Breaker Stage 2 spillover -> `invoke_subagent(Model="pro")` (**Gemini 4 Neon**).
        - **Rule 1 Security Audits** (`security-auditor`, `has_security_impact=True`, auth/crypto/OWASP/CVE/migration scopes, `critical` security), `debugger(critical)`, and Circuit Breaker Stage 3 -> `invoke_subagent(Model="pro")` (**Gemini 4 Carbon**, `high`).
      - **Channel C (`OpenCode Go CLI` — ~45% API-fleet share, 4-worker parallel pool)**:
@@ -46,18 +46,18 @@ Start full-session Multi-Agent Orchestrator mode:
    - **Case B — `HYBRID_60_DESKTOP` (`desktop_ready == true`, `opencode_ready == false`)**:
      - Keep the **HARD INVARIANT (~60% Desktop share)**: do NOT send `spec-engineer`, `task-planner`, `code-reviewer`, `doc-generator`, non-critical `debugger`, `performance-auditor`, or the primary heavy `builder` of a wave to AGY `pro`/`inherit`; use Channel A `desktop-ask` via `run_command` (`WaitMsBeforeAsync: 500`). Remaining ~40% runs on Channel B `invoke_subagent(Model="inherit"|"pro")`.
    - **Case C — `HYBRID_OPENCODE` (`desktop_ready == false`, `opencode_ready == true`)**:
-     - No Desktop dispatch. Partition non-security work concurrently between **Channel C OpenCode CLI (~45% share, 4-worker pool)** and **Channel B AGY Subagents (~55%)**. Strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) may take Tier-1/Tier-2 OpenCode candidates when non-security; `builder`/tester/docs go to Tier-3/Tier-4 or AGY Hydrogen/Neon. Rule 1/2 tasks stay on AGY API.
+     - No Desktop dispatch. Partition non-security work concurrently between **Channel C OpenCode CLI (~45% share, 4-worker pool)** and **Channel B AGY Subagents (~55%)**. Strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) may take Tier-1/Tier-2 OpenCode candidates when non-security; `builder`/tester/docs go to Tier-3/Tier-4 or AGY Helium/Neon. Rule 1/2 tasks stay on AGY API.
    - **Case D — `API_ONLY_100` (`desktop_ready == false`, `opencode_ready == false`, or `--api-only`/`--no-opencode`)**:
      - Automatically and seamlessly dispatch **100%** of tasks via `invoke_subagent`:
        - `Model="pro"` for `gemini-4-carbon` / `gemini-4-neon` roles (`security-auditor`, `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, multi-file `builder >=4` files).
-       - `Model="inherit"` for `gemini-4-hydrogen` roles (bounded `builder <=3` files, `test-engineer`, `scout`, `code-simplifier`, `doc-generator`).
+       - `Model="inherit"` for `gemini-4-helium` roles (bounded `builder <=3` files, `test-engineer`, `scout`, `code-simplifier`, `doc-generator`).
    - **Reactive Yield**: End your turn immediately after dispatching Channel A (`run_command`, `WaitMsBeforeAsync=500`) + Channel B (`invoke_subagent`) + Channel C (`opencode-dispatch --sync`) workers. Never poll or sleep.
 
 3. **Periodic Table + OpenCode 4-Tier Intelligent Model Routing**:
    - 🖥️ **Channel A 60% Peer (`gemini-desktop-app` via `client.py desktop-ask`)**: Active when `desktop_ready == true` (`$0.00` AGY API spend, `0` focus switches, `mode="task"`, `background=True`, `allow_edits=True/False`).
    - ✦ **AGY Tier 1: Frontier Security & Escalation (`gemini-4-carbon`, `Model="pro"`, `effort: high`)**: Rule 1 security audits, auth/crypto/OWASP/CVE/migration scopes, `critical` security tasks, and CB Stage 3 (`retry_count >= 3`). **Rule 1 Lock**: NEVER route security work to OpenCode or Desktop.
    - ⚡✦ **AGY Tier 1.5 / 2: SWE Frontier (`gemini-4-neon`, `Model="pro"`/`"inherit"`, `effort: low..xhigh`)**: Non-security `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, multi-file `builder` (`>=4` files) in `API_ONLY_100` / spillover, and CB Stage 2 (`retry_count == 2`).
-   - ⚡ **AGY Tier 3: Workhorse (`gemini-4-hydrogen`, `Model="inherit"`, `198 tok/s`)**: Bounded parallel `builder` slices (`<=3` files), `test-engineer`, `scout`, and fallback when OpenCode is unavailable/busy/share-saturated.
+   - ⚡ **AGY Tier 3: Token-Saving High-Efficiency Workhorse (`gemini-4-helium`, `Model="inherit"`, `>40%` fewer output tokens at `$1.50 / $7.50 / $0.075`)**: Bounded parallel `builder` slices (`<=3` files), `test-engineer`, `scout`, and fallback when OpenCode is unavailable/busy/share-saturated. *(Legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`.)*
    - ⚙️ **Channel C: OpenCode Go CLI (`opencode-go/*`, 18 curated models across 4 strength tiers + dynamic discovery, target share `ORCHESTRATOR_OPENCODE_SHARE=0.45`, 4-worker parallel pool `ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4`)**:
      - Local `opencode run -m provider/model#variant --format json --thinking --auto`; no-variant models (e.g. `opencode-go/mimo-v2.6-pro`) omit `#variant`.
      - **Tier 1 (`opencode_frontier`)**: `glm-5.4`, `glm-5.3`, `kimi-k3.1-pro`, `qwen4-max`, `qwen3.8-max`, `grok-4.7` — eligible non-security strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `orchestrator`) and critical non-security reasoning.
@@ -67,11 +67,11 @@ Start full-session Multi-Agent Orchestrator mode:
      - **Dynamic discovery**: `opencode models` (TTL cached, `ORCHESTRATOR_OPENCODE_DISCOVERY_TTL=60`) enriches any installed non-curated model from `~/.cache/opencode/models.json`; collision-safe normalization preserves exact `provider/model` IDs.
      - **Quota/peak auto-rotation**: Monthly spend per model from SQLite `opencode_jobs` vs plan allowance (`ORCHESTRATOR_OPENCODE_PLAN`: `go`/`go-plus`/`go-teams`; threshold `ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD=0.90`) rotates at `>=90%` or when a DeepSeek model is in its UTC Mon–Fri `01:00–04:00`/`06:00–10:00` `2x` peak window. If all peers hit 100%, task spills to AGY API (`allowance_exhausted`).
      - **1-shot failover**: On transient OpenCode failure (`timed_out`, HTTP 429/rate limit/quota, 5xx/overloaded, network reset) after Attempt 1, automatically fails over once to the next healthy tier peer (`attempt_count=2`, `failover_from_model`, `failover_reason`); never fails over on `rejected_secrets`, `cancelled`, or auth/permission errors.
-   - ⚡ **AGY Tier 4: Micro / Bulk Fallback (`gemini-4-hydrogen`, `Model="inherit"`, `low`)**: Docs, `code-simplifier`, `observability` and micro-tasks when OpenCode Go CLI is unavailable or share saturated. *(Retired `gemini-4-argon` is aliased to `gemini-4-neon` only; bare `MODEL_REGISTRY` has 3 AGY models.)*
+   - ⚡ **AGY Tier 4: Micro / Bulk Fallback (`gemini-4-helium`, `Model="inherit"`, `low`)**: Docs, `code-simplifier`, `observability` and micro-tasks when OpenCode Go CLI is unavailable or share saturated. *(Retired `gemini-4-argon` is aliased to `gemini-4-neon` only; bare `MODEL_REGISTRY` has 3 AGY models.)*
 
 4. **3-Stage Fast-Retry & Escalation Circuit Breaker (Channel B API Only)**:
    - Retries NEVER offload to Desktop or OpenCode.
-   - **Stage 1 (`retry_count == 1`)**: Hydrogen `invoke_subagent(Model="inherit")` performs 1 fast self-healing turn (`effort: xhigh`).
+   - **Stage 1 (`retry_count == 1`)**: Helium `invoke_subagent(Model="inherit")` performs 1 fast self-healing turn (`effort: xhigh`).
    - **Stage 2 (`retry_count == 2`)**: Escalate to **Gemini 4 Neon** (`invoke_subagent(Model="pro")`, `high`/`xhigh`).
    - **Stage 3 (`retry_count >= 3`)** or security impact: Trip hard directly to **Gemini 4 Carbon** (`invoke_subagent(Model="pro")`, `high` effort).
 

@@ -5,8 +5,8 @@ Validates:
 1. Neon Catalog, Pricing & Alias Normalization ($3.00/$15.00/$0.15, 95% cache savings,
    USD/VND math, 'neon'/'neco'/'gemini-pro-orchestrator-neon' aliases, suffix effort extraction)
 2. SWE-Optimized Smart Router Matrix (Rule 3 Neon SWE Brain & multi-file builders >=4 files,
-   Rule 4 Hydrogen bounded workers <=3 files, Rule 5 micro-tier Hydrogen fallback)
-3. 3-Stage SWE Circuit Breaker (retry 0/1 Hydrogen -> retry 2 Neon -> retry 3+ Carbon)
+   Rule 4 Helium bounded workers <=3 files, Rule 5 micro-tier Helium fallback)
+3. 3-Stage SWE Circuit Breaker (retry 0/1 Helium -> retry 2 Neon -> retry 3+ Carbon)
 4. Uncompromised Rule 1 Security Guardrail (Carbon high + fallback_model='gemini-4-neon')
 5. Live Ephemeral Server, Dashboard #f43f5e Badge Precedence & CLI Subprocess E2E
 """
@@ -196,7 +196,7 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             self.assertEqual(rec["model"], "gemini-4-neon", f"Agent {agent} should route to Neon")
             self.assertEqual(rec["reasoning_effort"], exp_effort, f"Agent {agent} effort mismatch")
             self.assertEqual(rec["tier"], "swe_frontier")
-            self.assertEqual(rec["fallback_model"], "gemini-4-hydrogen")
+            self.assertEqual(rec["fallback_model"], "gemini-4-helium")
 
         # Non-critical high complexity debugger uses Neon (not Carbon)
         rec_dbg_high = recommend_model("debugger", complexity="high")["recommendation"]
@@ -210,7 +210,7 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             self.assertEqual(rec_mf["tier"], "swe_frontier")
 
     def test_rule4_bounded_workers_balanced_quality_and_cost_saving(self):
-        """Verify bounded builder (<=3 files), ui-builder, test-engineer, scout use Hydrogen and scale per budget_mode."""
+        """Verify bounded builder (<=3 files), ui-builder, test-engineer, scout use Helium and scale per budget_mode."""
         for agent, comp, exp_eff in [
             ("builder", "medium", "high"),
             ("ui-builder", "medium", "high"),
@@ -218,7 +218,7 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             ("scout", "low", "low"),
         ]:
             rec_bal = recommend_model(agent, complexity=comp, file_count=3, budget_mode="balanced")["recommendation"]
-            self.assertEqual(rec_bal["model"], "gemini-4-hydrogen")
+            self.assertEqual(rec_bal["model"], "gemini-4-helium")
             self.assertEqual(rec_bal["reasoning_effort"], exp_eff)
             self.assertEqual(rec_bal["tier"], "high_throughput")
 
@@ -228,7 +228,7 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             self.assertEqual(rec_qf["tier"], "swe_frontier")
 
             rec_cs = recommend_model(agent, complexity=comp, file_count=3, budget_mode="cost_saving")["recommendation"]
-            self.assertEqual(rec_cs["model"], "gemini-4-hydrogen")
+            self.assertEqual(rec_cs["model"], "gemini-4-helium")
             self.assertEqual(rec_cs["reasoning_effort"], "low" if agent == "scout" else "medium")
             self.assertEqual(rec_cs["tier"], "high_throughput")
 
@@ -247,30 +247,30 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
         self.assertEqual(rec_spec_qf["model"], "gemini-4-carbon")
         self.assertEqual(rec_spec_qf["fallback_model"], "gemini-4-neon")
 
-        # speed_first: code-reviewer & multi-file builder -> Hydrogen (xhigh); planner -> Neon (low)
+        # speed_first: code-reviewer & multi-file builder -> Helium (xhigh); planner -> Neon (low)
         rec_rev_sf = recommend_model("code-reviewer", complexity="medium", budget_mode="speed_first")["recommendation"]
-        self.assertEqual(rec_rev_sf["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_rev_sf["model"], "gemini-4-helium")
         self.assertEqual(rec_rev_sf["reasoning_effort"], "xhigh")
 
         rec_plan_sf = recommend_model("task-planner", complexity="medium", budget_mode="speed_first")["recommendation"]
         self.assertEqual(rec_plan_sf["model"], "gemini-4-neon")
         self.assertEqual(rec_plan_sf["reasoning_effort"], "low")
 
-        # cost_saving: orchestrator retains Neon (low); other Rule 3 personas offload to Hydrogen (high/xhigh)
+        # cost_saving: orchestrator retains Neon (low); other Rule 3 personas offload to Helium (high/xhigh)
         rec_orch_cs = recommend_model("orchestrator", complexity="medium", budget_mode="cost_saving")["recommendation"]
         self.assertEqual(rec_orch_cs["model"], "gemini-4-neon")
         self.assertEqual(rec_orch_cs["reasoning_effort"], "low")
 
         rec_spec_cs = recommend_model("spec-engineer", complexity="high", budget_mode="cost_saving")["recommendation"]
-        self.assertEqual(rec_spec_cs["model"], "gemini-4-hydrogen")
+        self.assertEqual(rec_spec_cs["model"], "gemini-4-helium")
         self.assertEqual(rec_spec_cs["reasoning_effort"], "xhigh")
 
     def test_rule5_micro_tier_falls_back_to_hydrogen_low(self):
-        """Confirm code-simplifier, doc-generator & observability route to Hydrogen low (or Neon high in quality_first) when OpenCode is unavailable."""
+        """Confirm code-simplifier, doc-generator & observability route to Helium low (or Neon high in quality_first) when OpenCode is unavailable."""
         for agent in ["code-simplifier", "doc-generator", "observability", "observability-and-instrumentation"]:
             for mode in ["balanced", "cost_saving"]:
                 rec = recommend_model(agent, complexity="low", budget_mode=mode)["recommendation"]
-                self.assertEqual(rec["model"], "gemini-4-hydrogen")
+                self.assertEqual(rec["model"], "gemini-4-helium")
                 self.assertEqual(rec["reasoning_effort"], "low")
                 self.assertEqual(rec["tier"], "high_throughput")
 
@@ -279,7 +279,7 @@ class TestNeonSWERouterMatrix(unittest.TestCase):
             self.assertEqual(rec_qf["reasoning_effort"], "high")
 
             rec_sf = recommend_model(agent, complexity="low", budget_mode="speed_first")["recommendation"]
-            self.assertEqual(rec_sf["model"], "gemini-4-hydrogen")
+            self.assertEqual(rec_sf["model"], "gemini-4-helium")
             self.assertEqual(rec_sf["reasoning_effort"], "low")
 
 
@@ -287,14 +287,14 @@ class TestNeonCircuitBreakerAndSecurityGuardrail(unittest.TestCase):
     """3. 3-Stage SWE Circuit Breaker & Rule 1 Security Guardrail."""
 
     def test_three_stage_swe_circuit_breaker(self):
-        """Verify retry 0 -> hydrogen, retry 1 -> hydrogen(xhigh), retry 2 -> neon(high), retry 3+ -> carbon(high)."""
+        """Verify retry 0 -> helium, retry 1 -> helium(xhigh), retry 2 -> neon(high), retry 3+ -> carbon(high)."""
         r0 = recommend_model("builder", complexity="medium", retry_count=0)["recommendation"]
-        self.assertEqual(r0["model"], "gemini-4-hydrogen")
+        self.assertEqual(r0["model"], "gemini-4-helium")
         self.assertEqual(r0["circuit_breaker"]["stage"], 0)
         self.assertEqual(r0["circuit_breaker"]["escalate_to"], "gemini-4-neon")
 
         r1 = recommend_model("builder", complexity="medium", retry_count=1)["recommendation"]
-        self.assertEqual(r1["model"], "gemini-4-hydrogen")
+        self.assertEqual(r1["model"], "gemini-4-helium")
         self.assertEqual(r1["reasoning_effort"], "xhigh")
         self.assertEqual(r1["circuit_breaker"]["stage"], 1)
         self.assertEqual(r1["circuit_breaker"]["status"], "retrying")
@@ -307,7 +307,7 @@ class TestNeonCircuitBreakerAndSecurityGuardrail(unittest.TestCase):
         self.assertEqual(r2["fallback_model"], "gemini-4-carbon")
         self.assertEqual(r2["circuit_breaker"]["stage"], 2)
         self.assertEqual(r2["circuit_breaker"]["status"], "tripped")
-        self.assertEqual(r2["circuit_breaker"]["escalated_from"], "gemini-4-hydrogen")
+        self.assertEqual(r2["circuit_breaker"]["escalated_from"], "gemini-4-helium")
         self.assertEqual(r2["circuit_breaker"]["escalated_to"], "gemini-4-neon")
 
         for retry in [3, 5]:
@@ -486,7 +486,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
         })
         self.assertEqual(r_mf["recommendation"]["model"], "gemini-4-neon")
 
-        # Bounded builder (file_count=2, pure API mode) -> Hydrogen
+        # Bounded builder (file_count=2, pure API mode) -> Helium
         _, _, r_bnd = self._post("/api/router/recommend", {
             "agent_type": "builder",
             "complexity": "medium",
@@ -494,7 +494,7 @@ class TestNeonServerDashboardAndCLIE2E(unittest.TestCase):
             "desktop_available": False,
             "opencode_available": False,
         })
-        self.assertEqual(r_bnd["recommendation"]["model"], "gemini-4-hydrogen")
+        self.assertEqual(r_bnd["recommendation"]["model"], "gemini-4-helium")
 
         # Circuit breaker Stage 2 (retry_count=2) -> Neon, Stage 3 (retry_count=3) -> Carbon
         _, _, r_cb2 = self._post("/api/router/recommend", {

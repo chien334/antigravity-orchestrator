@@ -70,10 +70,10 @@ description: Stage 2 Planning Workflow - Ingest docs/specs/{feature_id}.spec.md,
      * 🖥️ **Channel A (`gemini-desktop-app`, ~60% share when `desktop_ready == true`)**: Sequential heavy stages (`spec-engineer`, `task-planner`, `code-reviewer`, `doc-generator`, non-critical `debugger`, `performance-auditor`) with `allow_edits=False`, PLUS **at most 1 primary heavy `builder` per `parallel_group`** with `allow_edits=True` (`--allow-edits`) on strictly disjoint files (ensuring `Gemini.app`'s single-window lock never blocks concurrent siblings).
      * ✦ **AGY Tier 1 (`gemini-4-carbon`, `Model="pro"`) — Rule 1 Security Lock**: Rule 1 security audits (`security-auditor`), auth/authz, OWASP/CVE/migrations, `debugger(critical)` and Circuit Breaker Stage 3 (`retry_count >= 3`, `effort: high`). Never offloaded to Desktop or OpenCode.
      * ⚡✦ **AGY Tier 1.5 / 2 (`gemini-4-neon`, `Model="pro"`/`"inherit"`)**: `API_ONLY_100` fallback / Desktop spillover for specs, plans, 5-axis reviews, debugging, multi-file builders (`>= 4` files), and Rule 2 CB Stage 2 (`retry_count == 2`).
-     * ⚡ **AGY Tier 3 (`gemini-4-hydrogen`, `Model="inherit"`)**: Sibling bounded parallel builders (`<= 3` files), `test-engineer`, and `scout` at 198 tok/sec (`effort: medium`/`high`/`xhigh`).
+     * ⚡ **AGY Tier 3 (`gemini-4-helium`, `Model="inherit"`)**: Sibling bounded parallel builders (`<= 3` files), `test-engineer`, and `scout` on the token-saving high-efficiency workhorse (`>40%` fewer output tokens at `$1.50 / $7.50 / $0.075`; legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`) (`effort: medium`/`high`/`xhigh`).
      * ⚙️ **Channel C OpenCode Go CLI (`opencode-go/*`, 18 curated models across 4 strength tiers + dynamic discovery, target share `ORCHESTRATOR_OPENCODE_SHARE=0.45`, 4-worker parallel pool `ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4`)**: Eligible non-security `retry_count == 0` tasks via `client.py opencode-dispatch --task <ID> --agent <ROLE> --sync`. Strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) may take Tier-1 (`glm-5.4`/`glm-5.3`/`qwen4-max`/`kimi-k3.1-pro`/`qwen3.8-max`/`grok-4.7`) or Tier-2 (`deepseek-v4-pro`/`minimax-m4`/`mimo-v2.6-pro`); builders default to Tier-3 (`deepseek-v4.1-flash`/`gpt-5.6-luna`/`minimax-m3.1-flash`/`qwen3.8-flash`/`deepseek-v4.1-flash-fast`); docs/micro/tests/scouts use Tier-4 (`glm-5.3-flash`/`gpt-6-luna`/`claude-haiku-5-5`/`hy4-flash`). Router rotates away at `>=90%` monthly plan allowance or DeepSeek UTC Mon–Fri `01:00–04:00`/`06:00–10:00` `2x` peak; spills to AGY API (`allowance_exhausted`) at 100%; worker performs max 1 transient failover.
-     * ⚡ **AGY Tier 4 (`gemini-4-hydrogen` `low`, `Model="inherit"`)**: Cost-first bulk scaffolding, simplification, and micro-telemetry fallback when OpenCode is unavailable or share saturated.
-   - Define Rule 2 3-Stage Fast-Retry Circuit Breaker thresholds (`retry == 1` Hydrogen `xhigh` ➔ `retry == 2` Neon `high`/`xhigh` ➔ `retry >= 3` Carbon `high`), always on AGY API.
+     * ⚡ **AGY Tier 4 (`gemini-4-helium` `low`, `Model="inherit"`)**: Cost-first bulk scaffolding, simplification, and micro-telemetry fallback when OpenCode is unavailable or share saturated.
+   - Define Rule 2 3-Stage Fast-Retry Circuit Breaker thresholds (`retry == 1` Helium `xhigh` ➔ `retry == 2` Neon `high`/`xhigh` ➔ `retry >= 3` Carbon `high`), always on AGY API.
 4. **Artifact Generation**: Produce `docs/plans/{feature_id}.plan.md`.
 5. **Emit Completion Telemetry**:
    ```bash
@@ -104,12 +104,12 @@ Save to: `docs/plans/{feature_id}.plan.md`
 | Task ID | Persona | Channel & Model (`HYBRID_60_DESKTOP` / `TRIPLE_CHANNEL`) | `HYBRID_OPENCODE` / `API_ONLY_100` Fallback | Parallel Group | Depends On | Disjoint Target Files |
 |---|---|---|---|---|---|---|
 | `BUILD-01` | `builder` | 🖥️ Ch-A: `gemini-desktop-app` (`--allow-edits`) | ⚙️ Ch-C: `opencode-go/deepseek-v4.1-flash` (`--sync`) / `gemini-4-neon` (`pro`) | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/core/{a,b,c,d}.py` (`>=4` files) |
-| `BUILD-02` | `builder` | ⚡ Ch-B: `gemini-4-hydrogen` (`inherit`) / ⚙️ Ch-C: `opencode-go/deepseek-v4.1-flash` | `gemini-4-hydrogen` (`inherit`) / Ch-C `opencode-go/deepseek-v4.1-flash` | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/frontend/ViewA.tsx` (`<=3` files) |
-| `BUILD-03` | `builder` | ⚡ Ch-B: `gemini-4-hydrogen` (`inherit`) / ⚙️ Ch-C: `opencode-go/deepseek-v4.1-flash` | `gemini-4-hydrogen` (`inherit`) / Ch-C `opencode-go/deepseek-v4.1-flash` | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/backend/ServiceB.py` (`<=3` files) |
-| `TEST-01`  | `test-engineer` | ⚡ Ch-B: `gemini-4-hydrogen` (`inherit`) / ⚙️ Ch-C: `opencode-go/hy4-flash` | `gemini-4-hydrogen` (`inherit`) / Ch-C `opencode-go/hy4-flash` | - | `BUILD-01, BUILD-02, BUILD-03` | `tests/test_feature.py` |
+| `BUILD-02` | `builder` | ⚡ Ch-B: `gemini-4-helium` (`inherit`) / ⚙️ Ch-C: `opencode-go/deepseek-v4.1-flash` | `gemini-4-helium` (`inherit`) / Ch-C `opencode-go/deepseek-v4.1-flash` | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/frontend/ViewA.tsx` (`<=3` files) |
+| `BUILD-03` | `builder` | ⚡ Ch-B: `gemini-4-helium` (`inherit`) / ⚙️ Ch-C: `opencode-go/deepseek-v4.1-flash` | `gemini-4-helium` (`inherit`) / Ch-C `opencode-go/deepseek-v4.1-flash` | `BUILD-PARALLEL` | `PLAN-{FEATURE}` | `src/backend/ServiceB.py` (`<=3` files) |
+| `TEST-01`  | `test-engineer` | ⚡ Ch-B: `gemini-4-helium` (`inherit`) / ⚙️ Ch-C: `opencode-go/hy4-flash` | `gemini-4-helium` (`inherit`) / Ch-C `opencode-go/hy4-flash` | - | `BUILD-01, BUILD-02, BUILD-03` | `tests/test_feature.py` |
 
 ## 3. 3-Stage Circuit Breaker Policy
-- **Stage 1 (`retry_count == 1`)**: `gemini-4-hydrogen` (`inherit`, `xhigh` effort)
+- **Stage 1 (`retry_count == 1`)**: `gemini-4-helium` (`inherit`, `xhigh` effort)
 - **Stage 2 (`retry_count == 2`)**: `gemini-4-neon` (`pro`, `high` / `xhigh` effort)
 - **Stage 3 (`retry_count >= 3`)**: `gemini-4-carbon` (`pro`, `high` effort)
 ```

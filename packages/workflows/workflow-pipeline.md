@@ -16,7 +16,7 @@ After running **Turn-1 `client.py preflight`**, the active execution mode determ
 - **`HYBRID_OPENCODE`** (`desktop_ready=false`, `opencode_ready=true`): OpenCode CLI ~45% (`ORCHESTRATOR_OPENCODE_SHARE=0.45`, 4-worker parallel pool `ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4`) + AGY Subagents ~55%.
 - **`API_ONLY_100`** (`desktop_ready=false`, `opencode_ready=false`, or `--api-only`/`--no-opencode`): 100% AGY Subagents (`invoke_subagent`).
 
-When Desktop is ready (`HYBRID_60_DESKTOP` / `TRIPLE_CHANNEL`), **Channel A (`run_command` `WaitMsBeforeAsync=500` -> `client.py desktop-ask`, `$0.00` AGY API spend, `0` focus switches)** handles sequential heavy synthesis in Stages 1, 2, 5 plus max 1 heavy builder slice per `BUILD-PARALLEL` wave. Concurrently, **Channel B (`invoke_subagent(Model="pro"|"inherit")`)** handles AGY subagents (Hydrogen `inherit` for bounded builders/testers/scouts, Neon `pro` for `>=4`-file builders and non-security strong personas, Carbon `pro` locked on Rule 1 security). **Channel C (OpenCode Go CLI `client.py opencode-dispatch`)** runs up to **4 parallel `opencode run` workers** (`max_concurrency=4`) across **18 curated `opencode-go/*` models in 4 strength tiers + dynamic `opencode models` discovery**, targeting ~45% API-fleet share. Eligible non-security strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) may take Tier-1/Tier-2 OpenCode candidates; sibling builders/tests/docs take Tier-3/Tier-4. The router auto-rotates on monthly quota `>=90%` or DeepSeek UTC `2x` peak windows and the worker performs at most **1 automatic failover** on transient runtime errors (`attempt_count <= 2`). When OpenCode is unavailable/busy/share reached, tasks spill cleanly to AGY API.
+When Desktop is ready (`HYBRID_60_DESKTOP` / `TRIPLE_CHANNEL`), **Channel A (`run_command` `WaitMsBeforeAsync=500` -> `client.py desktop-ask`, `$0.00` AGY API spend, `0` focus switches)** handles sequential heavy synthesis in Stages 1, 2, 5 plus max 1 heavy builder slice per `BUILD-PARALLEL` wave. Concurrently, **Channel B (`invoke_subagent(Model="pro"|"inherit")`)** handles AGY subagents (Helium `inherit` for bounded builders/testers/scouts, Neon `pro` for `>=4`-file builders and non-security strong personas, Carbon `pro` locked on Rule 1 security). **Channel C (OpenCode Go CLI `client.py opencode-dispatch`)** runs up to **4 parallel `opencode run` workers** (`max_concurrency=4`) across **18 curated `opencode-go/*` models in 4 strength tiers + dynamic `opencode models` discovery**, targeting ~45% API-fleet share. Eligible non-security strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) may take Tier-1/Tier-2 OpenCode candidates; sibling builders/tests/docs take Tier-3/Tier-4. The router auto-rotates on monthly quota `>=90%` or DeepSeek UTC `2x` peak windows and the worker performs at most **1 automatic failover** on transient runtime errors (`attempt_count <= 2`). When OpenCode is unavailable/busy/share reached, tasks spill cleanly to AGY API.
 
 ```mermaid
 flowchart TD
@@ -56,7 +56,7 @@ flowchart TD
 | **1** | [`workflow-spec.md`](./workflow-spec.md) | `spec-engineer` | 🖥️ **Channel A**: `desktop-ask` *(if non-security)* | OpenCode Tier-1 `opencode-go/glm-5.4` / AGY `Model="pro"` (Neon / Carbon if sec) | User request & scout pointers | `docs/specs/{feature_id}.spec.md` |
 | **2** | [`workflow-plan.md`](./workflow-plan.md) | `task-planner` | 🖥️ **Channel A**: `desktop-ask` | OpenCode Tier-1 `opencode-go/glm-5.4` / AGY `Model="pro"` (Neon) | `docs/specs/{feature_id}.spec.md` | `docs/plans/{feature_id}.plan.md` |
 | **3** | [`workflow-build.md`](./workflow-build.md) | `builder` (1..N) | 🖥️ **Channel A** *(max 1 heavy/group, `--allow-edits`)* + ⚡ **Channel B** `invoke_subagent(Model="inherit")` + ⚙️ **Channel C** `opencode-dispatch --sync` (pool 4) | `Model="inherit"` (`<=3` files) or OpenCode `deepseek-v4.1-flash` / `hy4-flash`; `Model="pro"` (`>=4` files) | Task slice from `.plan.md` | Code changes on disjoint files |
-| **4** | [`workflow-test.md`](./workflow-test.md) | `test-engineer` | ⚡ **Channel B**: `invoke_subagent(Model="inherit")` + ⚙️ **Channel C**: `opencode-go/hy4-flash` / `gpt-6-luna` | `Model="inherit"` (Hydrogen) | Code + Gherkin AC from `.spec.md` | `docs/reports/test_report.json` |
+| **4** | [`workflow-test.md`](./workflow-test.md) | `test-engineer` | ⚡ **Channel B**: `invoke_subagent(Model="inherit")` + ⚙️ **Channel C**: `opencode-go/hy4-flash` / `gpt-6-luna` | `Model="inherit"` (Helium) | Code + Gherkin AC from `.spec.md` | `docs/reports/test_report.json` |
 | **5** | [`workflow-review.md`](./workflow-review.md) | `code-reviewer` | 🖥️ **Channel A**: `desktop-ask` *(if non-security)* | OpenCode Tier-1 `opencode-go/glm-5.4` / AGY `Model="pro"` (Neon / Carbon if sec) | Git Diff + `.plan.md` + test report | `docs/reviews/review_signoff.md` |
 | **6** | [`workflow-security.md`](./workflow-security.md) | `security-auditor` | ✦ **Channel B**: `invoke_subagent(Model="pro")` *(Rule 1 Locked on Carbon)* | `Model="pro"` (Carbon) | Code diff + `review_signoff.md` | `docs/security/security_audit.md` |
 
@@ -79,7 +79,7 @@ python3 ~/.gemini/tools/orchestrator/client.py preflight --budget-mode balanced 
 - **`TRIPLE_CHANNEL`**: Dispatch across Channel A (`desktop-ask`), Channel B (`invoke_subagent`), and Channel C (`opencode-dispatch`) concurrently. Max 1 Desktop task per `parallel_group`; up to 4 OpenCode workers on disjoint files.
 - **`HYBRID_60_DESKTOP`**: **HARD INVARIANT**: Do NOT dispatch `spec-engineer`, `task-planner`, `code-reviewer`, `doc-generator`, non-critical `debugger`, or the wave's primary heavy `builder` to AGY `pro`/`inherit` `invoke_subagent`! Dispatch them to **Channel A (`desktop-ask`)** via `run_command(WaitMsBeforeAsync=500)`.
 - **`HYBRID_OPENCODE`**: Dispatch ~45% of eligible non-security work to Channel C OpenCode (4-worker pool) and ~55% to Channel B AGY Subagents, concurrently. Strong non-security personas may use Tier-1/Tier-2 OpenCode models.
-- **`API_ONLY_100`**: Dispatch 100% of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon/Hydrogen roles). No Desktop or OpenCode dispatch.
+- **`API_ONLY_100`**: Dispatch 100% of tasks via `invoke_subagent` (`Model="pro"`/`"inherit"` for Neon/Carbon/Helium roles). No Desktop or OpenCode dispatch.
 - **Rule 1/2 Always**: Security-impacting tasks (`security-auditor`, `has_security_impact=True`, auth/crypto/OWASP/CVE/migration, `debugger(critical)`) lock to `gemini-4-carbon` (`high`); `retry_count >= 1` stays on AGY API Circuit Breaker.
 
 ### Step 1 ➔ Step 2 Triple-Channel Handoff:
@@ -130,11 +130,11 @@ python3 ~/.gemini/tools/orchestrator/client.py desktop-ask \
 invoke_subagent(
     TypeName="builder",
     Role="Sibling API Builder Worker",
-    Model="inherit",  # Gemini 4 Hydrogen (198 tok/s)
+    Model="inherit",  # Gemini 4 Helium (>40% fewer output tokens)
     Prompt="""
 Execute Task BUILD-02 from file:///path/to/docs/plans/{feature_id}.plan.md.
 Scope is strictly limited to <DISJOINT_SIBLING_FILES>.
-Report progress and tokens via python3 ~/.gemini/tools/orchestrator/client.py update --task BUILD-02 --agent builder --status completed --progress 100 --model gemini-4-hydrogen --reasoning-effort high.
+Report progress and tokens via python3 ~/.gemini/tools/orchestrator/client.py update --task BUILD-02 --agent builder --status completed --progress 100 --model gemini-4-helium --reasoning-effort high.
 """
 )
 ```
@@ -148,11 +148,11 @@ python3 ~/.gemini/tools/orchestrator/client.py opencode-dispatch \
 ```
 
 ### Step 3 ➔ Step 4 Barrier Sync & Test Execution:
-Wait via reactive wakeup until Channel A (`run_command` completion), Channel B (`send_message`), and Channel C OpenCode jobs finish and report `status == "completed"` in SQLite (linked tasks are synced without double-counting), then dispatch `test-engineer` via **Channel B** `invoke_subagent(TypeName="test-engineer", Role="Test Specialist", Model="inherit", ...)` (`gemini-4-hydrogen`) or **Channel C** `client.py opencode-dispatch --task TEST-01 --agent test-engineer --model opencode-go/hy4-flash --workspace . --sync`.
+Wait via reactive wakeup until Channel A (`run_command` completion), Channel B (`send_message`), and Channel C OpenCode jobs finish and report `status == "completed"` in SQLite (linked tasks are synced without double-counting), then dispatch `test-engineer` via **Channel B** `invoke_subagent(TypeName="test-engineer", Role="Test Specialist", Model="inherit", ...)` (`gemini-4-helium`) or **Channel C** `client.py opencode-dispatch --task TEST-01 --agent test-engineer --model opencode-go/hy4-flash --workspace . --sync`.
 
 ### 3-Stage Fast-Retry & Circuit Breaker Protocol (Channel B API Only):
 Retries never offload to Desktop or OpenCode.
-- **Stage 1 (`retry_count == 1`)**: `invoke_subagent(Model="inherit")` (`gemini-4-hydrogen`, `reasoning_effort: xhigh`).
+- **Stage 1 (`retry_count == 1`)**: `invoke_subagent(Model="inherit")` (`gemini-4-helium`, `reasoning_effort: xhigh`).
 - **Stage 2 (`retry_count == 2`)**: `invoke_subagent(Model="pro")` (`gemini-4-neon`, `reasoning_effort: high`/`xhigh`).
 - **Stage 3 (`retry_count >= 3`) or Security Impact**: `invoke_subagent(Model="pro")` (`gemini-4-carbon`, `reasoning_effort: high`).
 

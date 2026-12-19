@@ -76,11 +76,11 @@ Write-Host "    -> Installed Orchestrator Modules into: $globalTools" -Foregroun
 # Verify module imports against the installed footprint only: 3 AGY models (MODEL_REGISTRY) + 18 OpenCode models (OPENCODE_MODELS)
 $savedPythonPath = $env:PYTHONPATH
 $env:PYTHONPATH = $globalTools
-python -c "import models, router, desktop_worker, opencode_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 3 and 'gemini-4-argon' not in models.MODEL_REGISTRY and len(models.OPENCODE_MODELS) == 18"
+python -c "import models, router, desktop_worker, opencode_worker, dashboard, server, client; assert len(models.MODEL_REGISTRY) == 3 and 'gemini-4-argon' not in models.MODEL_REGISTRY and len(models.OPENCODE_MODELS) == 18 and 'gemini-4-helium' in models.MODEL_REGISTRY and 'gemini-4-hydrogen' not in models.MODEL_REGISTRY"
 $verifyExitCode = $LASTEXITCODE
 $env:PYTHONPATH = $savedPythonPath
 if ($verifyExitCode -ne 0) {
-    Write-Error "Failed to verify orchestrator, desktop_worker & opencode_worker module imports (3 AGY models + 18 OpenCode models) in $globalTools."
+    Write-Error "Failed to verify orchestrator, desktop_worker & opencode_worker module imports (3 AGY models incl. gemini-4-helium with legacy gemini-4-hydrogen retired + 18 OpenCode models) in $globalTools."
     exit 1
 }
 Write-Host "[OK] Global configurations installed." -ForegroundColor Green

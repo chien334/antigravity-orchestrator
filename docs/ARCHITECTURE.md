@@ -66,14 +66,14 @@ graph TD
         Plan["Stage 2: task-planner<br/>⚡✦ Gemini 4 Neon (med/high)<br/>docs/plans/*.plan.md"]
         
         subgraph Stage3["Stage 3: Parallel Fan-Out (BUILD-PARALLEL)"]
-            FE["Worker 1: Frontend UI <=3f<br/>⚡ Gemini 4 Hydrogen (198 tok/s)"]
-            BE["Worker 2: Backend Core <=3f<br/>⚡ Gemini 4 Hydrogen (198 tok/s)"]
+            FE["Worker 1: Frontend UI <=3f<br/>⚡ Gemini 4 Helium (>40% fewer output tokens)"]
+            BE["Worker 2: Backend Core <=3f<br/>⚡ Gemini 4 Helium (>40% fewer output tokens)"]
             MF["Worker 3: Multi-File >=4f<br/>⚡✦ Gemini 4 Neon (~105 tok/s)"]
         end
 
         Barrier["Barrier Synchronization<br/>Fan-In"]
-        Test["Stage 4: test-engineer<br/>⚡ Gemini 4 Hydrogen (198 tok/s)<br/>docs/reports/*.json"]
-        CB{"3-Stage Circuit Breaker<br/>(retry 1->H xhigh | 2->Neon | >=3->Carbon)"}
+        Test["Stage 4: test-engineer<br/>⚡ Gemini 4 Helium (>40% fewer output tokens)<br/>docs/reports/*.json"]
+        CB{"3-Stage Circuit Breaker<br/>(retry 1->Helium xhigh | 2->Neon | >=3->Carbon)"}
         EscalateNeon["CB Stage 2 Escalation<br/>⚡✦ Gemini 4 Neon (high/xhigh)"]
         EscalateCarbon["CB Stage 3 Hard Trip<br/>✦ Gemini 4 Carbon (effort: high)"]
 
@@ -102,7 +102,7 @@ graph TD
         DB_Engine[("SQLite: orchestrator.db<br/>WAL Mode: tasks, logs, desktop_jobs, opencode_jobs")]
         Analytics["Periodic Table Ledger + Quota Saved<br/>GET /api/analytics/models"]
         SSE["SSE Stream /events<br/>tasks + desktop_job_* + opencode_job_*"]
-        Dashboard["Web Dashboard UI :8484<br/>Violet Neon + Cyan Hydrogen + Emerald Carbon + Teal Desktop + Amber OpenCode"]
+        Dashboard["Web Dashboard UI :8484<br/>Violet Neon + Cyan Helium + Emerald Carbon + Teal Desktop + Amber OpenCode"]
     end
 
     Orchestrator -.->|Record Tokens & Effort| DB_Engine
@@ -137,10 +137,10 @@ The runtime matches task requirements against the Periodic Table capability and 
 |---|---|---|---|:---:|---|
 | **Tier 1: Frontier Security** | `gemini-4-carbon` | `security-auditor`, `critical` specs/debugging, CB Stage 3 | **$2.00 / $10.00 / $0.50** *(+$4/$20 Dec 1)* | `low`, `medium`, `high` | Rule 1 Frontier security audits (OWASP/auth/crypto/CVE/migration) and final Stage 3 Circuit Breaker escalation (`retry >= 3`). |
 | **Tier 1.5 / 2: SWE Frontier (`mid_frontier`)** | `gemini-4-neon` | `orchestrator` (`gemini-pro-orchestrator-neon`), `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `builder` (`>=4` files) | **$3.00 / $15.00 / $0.15** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Element #10: Coding Agent Index #1 (`58.64`), Intelligence `61`, `~105 tok/s` (2x Carbon speed), ~32% lower cost/task than Carbon; handles CB Stage 2 (`retry == 2`). |
-| **Tier 3: High-Throughput Workhorse** | `gemini-4-hydrogen` | `builder` (`<=3` files), `test-engineer`, `scout`, `ui-builder` | **$1.50 / $7.50 / $0.075** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Speed-optimized workhorse (198 tok/s, ~2x faster than Neon without ~40s TTFT); saves ~24% quota when paired with `Orchestrator (Neon)`. |
-| **Tier 4: Micro / Bulk AGY Fallback** | `gemini-4-hydrogen` (low effort) | `code-simplifier`, `doc-generator`, `observability`, `scout`, `cost_saving` fallback | **$1.50 / $7.50 / $0.075** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Cheapest AGY API tier when OpenCode Go CLI is unavailable or share is saturated; bulk/micro work prefers Channel C OpenCode Go. |
+| **Tier 3: Token-Saving High-Efficiency Workhorse** | `gemini-4-helium` | `builder` (`<=3` files), `test-engineer`, `scout`, `ui-builder` | **$1.50 / $7.50 / $0.075** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Token-saving high-efficiency workhorse (`>40%` fewer output tokens at `$1.50 / $7.50 / $0.075`); legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`. |
+| **Tier 4: Micro / Bulk AGY Fallback** | `gemini-4-helium` (low effort) | `code-simplifier`, `doc-generator`, `observability`, `scout`, `cost_saving` fallback | **$1.50 / $7.50 / $0.075** *(95% off)* | `low`, `medium`, `high`, `xhigh` | Cheapest AGY API tier when OpenCode Go CLI is unavailable or share is saturated (token-saving `>40%` fewer output tokens); bulk/micro work prefers Channel C OpenCode Go. |
 
-*(Note: `gemini-4-argon` is retired and aliased to `gemini-4-neon` for legacy DB compatibility only. The deprecated legacy micro-tier models are fully removed from the registry, aliases, docs, and dashboard.)*
+*(Note: `gemini-4-argon` is retired and aliased to `gemini-4-neon` for legacy DB compatibility only, and legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`. The deprecated legacy micro-tier models are fully removed from the registry, aliases, docs, and dashboard.)*
 
 #### OpenCode Go CLI Channel (`OPENCODE_MODELS`, 18 Curated Models Across 4 Strength Tiers + Dynamic Discovery)
 
@@ -174,7 +174,7 @@ Curated OpenCode Go models invoked via local `opencode run -m provider/model#var
 - **Smart Model Recommender (`recommend_model`)**:
   - Evaluates persona, complexity (`low`, `medium`, `high`, `critical`), `file_count`, security impact, retry count, `budget_mode` (`balanced`, `speed_first`, `latency_sensitive`, `quality_first`, `cost_saving`, `cost_first`, `hybrid_desktop`, `offload_heavy_to_desktop`, `api_only`, `opencode_first`, `opencode_only`, `offload_heavy_to_opencode`, `hybrid_opencode`), `desktop_available`, `read_only`, `prefer_desktop`, `opencode_available`, `prefer_opencode`, `opencode_queue_busy`, `opencode_monthly_spend`, `opencode_plan`, `opencode_quota_threshold`, `at_utc`, `opencode_discovered_models`, `current_opencode_share`, `opencode_target_share`, and `opencode_model`.
   - **Rule 1 (Strict Security Guardrail — Carbon Lock)**: Any task with `has_security_impact=True`, `complexity == "critical"` security scope, `security-auditor`, `debugger(critical)`, or cryptographic/auth/OWASP/CVE/RBAC/JWT/migration/vulnerability keywords strictly forces `gemini-4-carbon` (`effort: high`, `fallback_model: "gemini-4-neon"`). Rule 1 work NEVER routes to OpenCode or Desktop, regardless of `prefer_opencode`/`opencode_first`/`opencode_only`/failover.
-  - **Rule 2 (3-Stage Circuit Breaker)**: `retry_count == 1` uses `gemini-4-hydrogen` (`xhigh`), `retry_count == 2` escalates to **`gemini-4-neon`** (`high`/`xhigh`), and `retry_count >= 3` trips hard to **`gemini-4-carbon`** (`high`). Retries stay exclusively on AGY API.
+  - **Rule 2 (3-Stage Circuit Breaker)**: `retry_count == 1` uses `gemini-4-helium` (`xhigh`), `retry_count == 2` escalates to **`gemini-4-neon`** (`high`/`xhigh`), and `retry_count >= 3` trips hard to **`gemini-4-carbon`** (`high`). Retries stay exclusively on AGY API.
   - **Rule 1.5 (Desktop Offload & Conditional 60% Peer Gate)**: Evaluated after Rule 1 (Security Guardrail) & Rule 2 (Circuit Breaker). Under `hybrid_desktop` / `offload_heavy_to_desktop` or `allocate-dag` (`ORCHESTRATOR_DESKTOP_SHARE=0.60`), when `desktop-doctor` / `GET /api/desktop/status` reports `ready == true` (macOS or Windows), `gemini-desktop-app` acts as a first-class peer model (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API spend) for sequential heavy stages (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, `doc-generator`) plus at most 1 heavy builder per `parallel_group`. When `ready == false` or `--no-desktop` / `--api-only` is passed, routing automatically falls back to the pure API/OpenCode fleet.
   - **Rule 1.6 (OpenCode Go CLI Hybrid 45% Channel, Quota/Peak Rotation & 1-Shot Failover)**: Evaluated alongside Rule 1.5 after Rule 1/2. When OpenCode CLI readiness is detected (`ORCHESTRATOR_AUTO_OPENCODE_ROUTING=1` default) or `opencode_available=true`, eligible non-security `retry_count == 0` tasks route to curated/dynamically discovered `opencode-go/*` (or other provider) models with target API-fleet share `ORCHESTRATOR_OPENCODE_SHARE=0.45`, spilling over to AGY API on `queue_busy`, `target_share_reached`, `profile_balanced_agy`, or `allowance_exhausted`. Strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`) are eligible for Tier-1/Tier-2 when non-security: `spec-engineer`/`task-planner`/`code-reviewer` chain `glm-5.4 -> glm-5.3 -> qwen4-max -> kimi-k3.1-pro -> qwen3.8-max -> grok-4.7`; `debugger`/`performance-auditor` chain `deepseek-v4-pro -> minimax-m4 -> mimo-v2.6-pro -> glm-5.4 -> glm-5.3`; non-security `critical` prefers `kimi-k3.1-pro` (`max`); builders chain `deepseek-v4.1-flash -> gpt-5.6-luna -> minimax-m3.1-flash -> qwen3.8-flash -> deepseek-v4.1-flash-fast -> glm-5.4`; cost/speed builders and test/scout/docs use Tier-4 (`hy4-flash`, `gpt-6-luna`, `claude-haiku-5-5`, `glm-5.3-flash`). **Quota/Peak Auto-Rotation** compares monthly UTC spend per model in SQLite `opencode_jobs` against `ORCHESTRATOR_OPENCODE_PLAN` (`go`/`go-plus`/`go-teams`), rotating at `>= ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD` (default `0.90`) or away from DeepSeek models during the UTC Mon–Fri `01:00–04:00` / `06:00–10:00` `2x` peak window, recording `rotated_from`, `rotation_reason`, `candidate_chain`, and `monthly_utilization`. **1-Shot Failover** (`ORCHESTRATOR_OPENCODE_FAILOVER=1`) uses `router.get_failover_candidates()` and `opencode_worker.classify_opencode_failure()` to retry once on transient `timed_out` / HTTP 429 / 5xx / network errors (`attempt_count=2`, `failover_from_model`, `failover_reason`), never on `rejected_secrets`, `cancelled`, or auth/permission errors.
 
@@ -207,8 +207,8 @@ Curated OpenCode Go models invoked via local `opencode run -m provider/model#var
    - **When `ready == true` (macOS or Windows)**: `gemini-desktop-app` operates as a **first-class peer model** (`mode="task"`, `background=True`, `allow_edits=True/False`, `0` focus switches, `$0.00` AGY API token spend) prioritized for **~60% of total SWE workload** (`ORCHESTRATOR_DESKTOP_SHARE=0.60`):
      - **Sequential Heavy Stages**: `spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor`, and `doc-generator`.
      - **Single-Window FIFO Lock Protection**: Allocates **at most 1 heavy builder per `parallel_group`** to `gemini-desktop-app`, ensuring `Gemini.app`'s single-window FIFO lock NEVER blocks concurrent Fan-Out.
-     - **Concurrent ~40% AGY API Fleet**: `gemini-4-hydrogen` (`198 tok/s`) executes sibling parallel builders, `test-engineer`, and `scout`; `gemini-4-neon` handles spillover when the Desktop queue is busy; and `gemini-4-carbon` (`high`) remains strictly locked on **Rule 1 Security Audits**.
-   - **When `ready == false` (missing app or locked screen)** — or `--no-desktop` / `--api-only` is passed: Automatically and seamlessly falls back **100% to the pure API/OpenCode fleet (`Gemini 4 Neon` + `Gemini 4 Hydrogen` + `Gemini 4 Carbon` + OpenCode Go CLI)** with zero manual intervention.
+     - **Concurrent ~40% AGY API Fleet**: `gemini-4-helium` (`>40%` fewer output tokens) executes sibling parallel builders, `test-engineer`, and `scout`; `gemini-4-neon` handles spillover when the Desktop queue is busy; and `gemini-4-carbon` (`high`) remains strictly locked on **Rule 1 Security Audits**.
+   - **When `ready == false` (missing app or locked screen)** — or `--no-desktop` / `--api-only` is passed: Automatically and seamlessly falls back **100% to the pure API/OpenCode fleet (`Gemini 4 Neon` + `Gemini 4 Helium` + `Gemini 4 Carbon` + OpenCode Go CLI)** with zero manual intervention.
 2. **CLI & REST Interface**:
    - CLI: `ORCHESTRATOR_DESKTOP_SHARE=0.60 python3 packages/orchestrator/client.py allocate-dag --target-desktop-share 0.60 --apply` (override with `--no-desktop` or `--api-only`).
    - REST: `POST /api/router/allocate-dag` (`{"target_desktop_share": 0.60, "apply": true, "no_desktop": false}`).
@@ -229,23 +229,23 @@ Curated OpenCode Go models invoked via local `opencode run -m provider/model#var
 ## 3. "Fast Hands, Deep Brain" Multi-Agent Topologies
 
 ### 3.1 Topology Pattern A: Scout-Then-Architect (Token Minimization)
-1. **Hydrogen Scouts**: Fast reconnaissance workers run ripgrep and AST checks at 198 tok/s.
+1. **Helium Scouts**: Token-efficient reconnaissance workers run ripgrep and AST checks with `>40%` fewer output tokens.
 2. **Compact Pointers**: Return only URI references (`file:///...#L10-L40`) and summary structures.
 3. **Neon Synthesis**: The architect (`gemini-4-neon`, `~105 tok/s`) ingests < 4,000 prompt tokens (80% reduction), drafting architecture with zero context bloat at 2x Carbon speed.
 
-### 3.2 Topology Pattern B: Fan-Out Hydrogen Builders + Neon Brain + Carbon Security Gate
-1. **Parallel Execution**: Bounded disjoint builders (`<= 3` files) execute simultaneously on `gemini-4-hydrogen` at 198 tok/s (~24% quota saved with `Orchestrator (Neon)`), while multi-file refactors (`>= 4` files) run on `gemini-4-neon`.
-2. **High-Speed Testing**: Test suites run on `gemini-4-hydrogen`.
+### 3.2 Topology Pattern B: Fan-Out Helium Builders + Neon Brain + Carbon Security Gate
+1. **Parallel Execution**: Bounded disjoint builders (`<= 3` files) execute simultaneously on `gemini-4-helium` with `>40%` fewer output tokens, while multi-file refactors (`>= 4` files) run on `gemini-4-neon`.
+2. **Token-Efficient Testing**: Test suites run on `gemini-4-helium`.
 3. **Dual Quality Gate**: Code is inspected across 5 quality axes by `gemini-4-neon` (`high`), followed by OWASP security fuzzing by `gemini-4-carbon` (`high`).
 
 ### 3.3 Topology Pattern C: 3-Stage Fast-Retry & Escalation Circuit Breaker
-- **Attempt 0 (`retry_count: 0`)**: Task runs on `gemini-4-hydrogen` (`medium` or `high` effort).
-- **Stage 1 (`retry_count: 1`)**: 1 fast self-healing turn on `gemini-4-hydrogen` (`xhigh` effort).
+- **Attempt 0 (`retry_count: 0`)**: Task runs on `gemini-4-helium` (`medium` or `high` effort).
+- **Stage 1 (`retry_count: 1`)**: 1 fast self-healing turn on `gemini-4-helium` (`xhigh` effort).
 - **Stage 2 (`retry_count: 2`)**: Escalates to **Gemini 4 Neon** (`high`, or `xhigh` if `complexity == "high"`).
 - **Stage 3 (`retry_count >= 3`) or Security Impact**: Trips circuit breaker hard to **Gemini 4 Carbon** (`reasoning_effort: high`) for final frontier root-cause diagnosis.
 
 ### 3.4 Context Cache Economics
-- `gemini-4-hydrogen` (`$0.075 / 1M`) and `gemini-4-neon` (`$0.15 / 1M`) both deliver a **95% cache read discount** off input token rates.
+- `gemini-4-helium` (`$0.075 / 1M`) and `gemini-4-neon` (`$0.15 / 1M`) both deliver a **95% cache read discount** off input token rates.
 - Repeated builder and reviewer turns referencing long architecture specifications save massive operational cost (~32% lower cost/task on Neon vs Carbon).
 
 ---
@@ -285,4 +285,4 @@ Curated OpenCode Go models invoked via local `opencode run -m provider/model#var
 ## 7. Reliability & Zero-Dependency Guarantees
 - Strictly uses standard library Python 3.10+: `sqlite3`, `http.server`, `urllib`, `json`, `argparse`, `threading`, `time`.
 - No external Python package managers or pip installations required (`requirements.txt` is empty/stdlib-only).
-- Web Dashboard is rendered as a standalone vanilla HTML/JS single-page application with embedded SVG graphs, Tailwind CSS, **Neon Violet (`#a855f7`) badges for Neon (`gemini-pro-orchestrator-neon`)**, electric cyan badges for Hydrogen, and emerald badges for Carbon.
+- Web Dashboard is rendered as a standalone vanilla HTML/JS single-page application with embedded SVG graphs, Tailwind CSS, **Neon Violet (`#a855f7`) badges for Neon (`gemini-pro-orchestrator-neon`)**, electric cyan badges for Helium, and emerald badges for Carbon.

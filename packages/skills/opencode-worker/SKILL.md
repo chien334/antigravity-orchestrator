@@ -10,7 +10,7 @@ description: OpenCode Go CLI Worker Skill for Channel C parallel hybrid executio
 The **OpenCode Worker** (`packages/orchestrator/opencode_worker.py`, `OpenCodeWorkerManager`) runs local `opencode run` subprocesses as **Channel C** of the Triple-Channel Orchestrator (`TRIPLE_CHANNEL`). It executes eligible non-security, `retry_count == 0` SWE work **in parallel** with:
 
 - **Channel A** — `gemini-desktop-app` via `desktop-ask` (`run_command`, `WaitMsBeforeAsync=500`, max 1 desktop task per `parallel_group`).
-- **Channel B** — AGY subagents via `invoke_subagent` (`gemini-4-neon`, `gemini-4-hydrogen`, and Rule-1-locked `gemini-4-carbon`).
+- **Channel B** — AGY subagents via `invoke_subagent` (`gemini-4-neon`, `gemini-4-helium`, and Rule-1-locked `gemini-4-carbon`).
 - **Channel C** — OpenCode Go CLI via `client.py opencode-dispatch` (default share `ORCHESTRATOR_OPENCODE_SHARE=0.45` of the API fleet, i.e., a **Hybrid ~45% OpenCode / ~55% AGY Subagents** split of non-security API work).
 
 Key architectural invariants:
@@ -51,7 +51,7 @@ Key architectural invariants:
 
 ## 3. 18-Model Curated Matrix (4 Strength Tiers) & Dynamic Auto-Discovery
 
-`OPENCODE_MODELS` contains **18 curated `opencode-go/*` models** across 4 logical strength tiers (using the 5 established tier tags `opencode_frontier`, `opencode_reasoning`, `opencode_swe`, `opencode_efficient`, `opencode_bulk`). Bare `MODEL_REGISTRY` remains **3** AGY models (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`; `gemini-4-argon` still aliases to `gemini-4-neon`).
+`OPENCODE_MODELS` contains **18 curated `opencode-go/*` models** across 4 logical strength tiers (using the 5 established tier tags `opencode_frontier`, `opencode_reasoning`, `opencode_swe`, `opencode_efficient`, `opencode_bulk`). Bare `MODEL_REGISTRY` remains **3** AGY models (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-helium`; `gemini-4-argon` still aliases to `gemini-4-neon`, and legacy `gemini-4-hydrogen` is aliased to `gemini-4-helium`).
 
 ### Tier 1 — Frontier Architecture, Spec, Planning & Review (`opencode_frontier`)
 | Canonical ID | Rates ($ in/out/cache per 1M) | Context / Max Out | Efforts | Default Effort | Monthly Allowance (`go` / `go-plus` / `go-teams`) |
@@ -106,17 +106,17 @@ Key architectural invariants:
 | Critical Non-Security (`complexity == "critical"`) | `kimi-k3.1-pro` -> `glm-5.4` -> `glm-5.3` -> `qwen4-max` -> `grok-4.7` -> `qwen3.8-max` | `max` (clamped per model) | `gemini-4-neon` |
 | `spec-engineer`, `task-planner`, `code-reviewer`, `orchestrator` | `glm-5.4` -> `glm-5.3` -> `qwen4-max` -> `kimi-k3.1-pro` -> `qwen3.8-max` -> `grok-4.7` | `high` (`max`/`xhigh` on `quality_first`/`critical`) | `gemini-4-neon` |
 | `debugger`, `performance-auditor` | `deepseek-v4-pro` -> `minimax-m4` -> `mimo-v2.6-pro` -> `glm-5.4` -> `glm-5.3` | `high` (`max` on `quality_first`; `None` for `mimo-v2.6-pro`) | `gemini-4-neon` |
-| `builder`, `software-builder`, `ui-builder`, `frontend-engineer` (`medium` / multi-file) | `deepseek-v4.1-flash` -> `gpt-5.6-luna` -> `minimax-m3.1-flash` -> `qwen3.8-flash` -> `deepseek-v4.1-flash-fast` -> `glm-5.4` | `high` (`max` on `quality_first`) | `gemini-4-hydrogen` (or `neon` if `>= 4` files) |
-| `builder`, `ui-builder` (`cost_saving` / `speed_first`) | `hy4-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `qwen3.8-flash` -> `minimax-m3.1-flash` | `high` (`cost_saving`) / `none` (`speed_first`) | `gemini-4-hydrogen` |
-| `test-engineer`, `scout`, `codebase-researcher` | `hy4-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `glm-5.3-flash` -> `qwen3.8-flash` | `high` (`test-engineer`) / `none` (`scout`, `gpt-6-luna`) | `gemini-4-hydrogen` |
-| `code-simplifier`, `doc-generator`, `observability` | `glm-5.3-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `hy4-flash` | `low` (`none`/`low` on `speed_first`/`cost_saving`) | `gemini-4-hydrogen` |
+| `builder`, `software-builder`, `ui-builder`, `frontend-engineer` (`medium` / multi-file) | `deepseek-v4.1-flash` -> `gpt-5.6-luna` -> `minimax-m3.1-flash` -> `qwen3.8-flash` -> `deepseek-v4.1-flash-fast` -> `glm-5.4` | `high` (`max` on `quality_first`) | `gemini-4-helium` (or `neon` if `>= 4` files) |
+| `builder`, `ui-builder` (`cost_saving` / `speed_first`) | `hy4-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `qwen3.8-flash` -> `minimax-m3.1-flash` | `high` (`cost_saving`) / `none` (`speed_first`) | `gemini-4-helium` |
+| `test-engineer`, `scout`, `codebase-researcher` | `hy4-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `glm-5.3-flash` -> `qwen3.8-flash` | `high` (`test-engineer`) / `none` (`scout`, `gpt-6-luna`) | `gemini-4-helium` |
+| `code-simplifier`, `doc-generator`, `observability` | `glm-5.3-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `hy4-flash` | `low` (`none`/`low` on `speed_first`/`cost_saving`) | `gemini-4-helium` |
 
 *(Table cells omit the `opencode-go/` prefix for brevity; canonical IDs always use `opencode-go/<model>`.)*
 
 ### Rule 1 Carbon Security Lock & Rule 2 Circuit Breaker Invariants
 - **Rule 1 (Zero-Downgrade Security Guardrail)**: `security-auditor`, `has_security_impact=True`, security/auth/crypto/OWASP/CVE/RBAC/JWT/migration/vulnerability scopes, `debugger(critical)`, and `complexity == "critical"` security specs MUST remain locked to **AGY `gemini-4-carbon` (`high` effort, `invoke_subagent(Model="pro")`)**. They MUST NEVER route to OpenCode or Desktop, regardless of `prefer_opencode`, `opencode_first`, `opencode_only`, `offload_heavy_to_opencode`, or failover.
 - **Rule 2 (3-Stage SWE Circuit Breaker)**: any task with `retry_count >= 1` stays exclusively on AGY API:
-  - Stage 1 (`retry_count == 1`): `gemini-4-hydrogen` (`Model="inherit"`, `xhigh`)
+  - Stage 1 (`retry_count == 1`): `gemini-4-helium` (`Model="inherit"`, `xhigh`)
   - Stage 2 (`retry_count == 2`): `gemini-4-neon` (`Model="pro"`, `high`)
   - Stage 3 (`retry_count >= 3`): `gemini-4-carbon` (`Model="pro"`, `high`)
 
@@ -131,7 +131,7 @@ Monthly USD spend is aggregated per model from SQLite `opencode_jobs` (UTC month
   1. **Pass 1** — healthy + off-peak: first candidate with `utilization < threshold` AND `multiplier <= 1.0`.
   2. **Pass 2** — healthy under threshold with peak allowed: if all 1x peers are above threshold, first candidate with `utilization < threshold` (preferring lowest utilization/multiplier).
   3. **Pass 3** — threshold exceeded but under 100% cap: lowest utilization `< 1.0`.
-  4. **Pass 4** — all candidates `>= 1.0`: reject OpenCode for this task, set `opencode_spillover_reason="allowance_exhausted"`, and spill cleanly to the AGY API fallback (`gemini-4-neon` or `gemini-4-hydrogen`).
+  4. **Pass 4** — all candidates `>= 1.0`: reject OpenCode for this task, set `opencode_spillover_reason="allowance_exhausted"`, and spill cleanly to the AGY API fallback (`gemini-4-neon` or `gemini-4-helium`).
 - Recommendations include `candidate_chain`, `rotated_from`, `rotation_reason`, and `monthly_utilization`.
 
 ---
