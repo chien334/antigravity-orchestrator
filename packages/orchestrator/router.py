@@ -15,6 +15,7 @@ from typing import Any
 try:
     from .models import (
         DEFAULT_DESKTOP_TARGET_SHARE,
+        DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
         DEFAULT_OPENCODE_MAX_CONCURRENCY,
         DEFAULT_OPENCODE_QUOTA_THRESHOLD,
         DEFAULT_OPENCODE_TARGET_SHARE,
@@ -33,6 +34,7 @@ try:
         get_all_models_catalog,
         get_model_allowance,
         get_model_metadata,
+        get_opencode_local_build_model,
         get_opencode_models,
         get_opencode_plan,
         get_pricing_multiplier,
@@ -46,6 +48,7 @@ except ImportError:
     try:
         from models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
             DEFAULT_OPENCODE_MAX_CONCURRENCY,
             DEFAULT_OPENCODE_QUOTA_THRESHOLD,
             DEFAULT_OPENCODE_TARGET_SHARE,
@@ -64,6 +67,7 @@ except ImportError:
             get_all_models_catalog,
             get_model_allowance,
             get_model_metadata,
+            get_opencode_local_build_model,
             get_opencode_models,
             get_opencode_plan,
             get_pricing_multiplier,
@@ -76,6 +80,7 @@ except ImportError:
     except ImportError:
         from packages.orchestrator.models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
             DEFAULT_OPENCODE_MAX_CONCURRENCY,
             DEFAULT_OPENCODE_QUOTA_THRESHOLD,
             DEFAULT_OPENCODE_TARGET_SHARE,
@@ -94,6 +99,7 @@ except ImportError:
             get_all_models_catalog,
             get_model_allowance,
             get_model_metadata,
+            get_opencode_local_build_model,
             get_opencode_models,
             get_opencode_plan,
             get_pricing_multiplier,
@@ -272,6 +278,24 @@ OPENCODE_BUILDER_PERSONAS: frozenset[str] = frozenset({
     "software-builder",
     "ui-builder",
     "frontend-engineer",
+})
+
+LOCAL_BUILD_PERSONAS: frozenset[str] = frozenset({
+    "builder",
+    "software-builder",
+    "ui-builder",
+    "frontend-engineer",
+    "backend-engineer",
+    "fullstack-engineer",
+    "implementer",
+})
+
+_LOCAL_OPENCODE_PROVIDERS: frozenset[str] = frozenset({
+    "lan",
+    "ollama",
+    "local",
+    "lmstudio",
+    "vllm",
 })
 
 OPENCODE_BULK_PERSONAS: frozenset[str] = frozenset({
@@ -512,11 +536,32 @@ def _resolve_preferred_opencode_model(
     return None
 
 
+def _resolve_active_local_build_model(
+    opencode_discovered_models: set[str] | list[str] | tuple[str, ...] | dict[str, Any] | None,
+    local_build_model: str | None = None,
+) -> str | None:
+    """Return canonical local build model ID iff configured and present in discovered OpenCode models."""
+    configured = get_opencode_local_build_model(local_build_model)
+    if not configured:
+        return None
+    _, available_ids, _ = _parse_discovered_filter(opencode_discovered_models)
+    if not available_ids:
+        return None
+    if configured in available_ids:
+        return configured
+    configured_lower = configured.lower()
+    for mid in sorted(available_ids):
+        if mid.lower() == configured_lower:
+            return mid
+    return None
+
+
 def _build_opencode_candidate_chain(
     agent: str,
     comp: str,
     files: int,
     budget: str,
+    active_local_build_model: str | None = None,
 ) -> tuple[list[str], str | None, str]:
     """Return ordered (candidate_chain, desired_effort, agy_fallback_model) for a task profile."""
     if comp == "critical":
@@ -524,9 +569,8 @@ def _build_opencode_candidate_chain(
 
     if agent in OPENCODE_REASONING_PERSONAS:
         desired = "max" if budget in ("quality_first", "opencode_first") else "high"
-        return list(_OPENCODE_TIER_CHAINS["opencode_reasoning"]), desired, "gemini-4-neon"
-
-    if agent in OPENCODE_FRONTIER_PERSONAS or comp == "high":
+        chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_reasoning"]), "gemini-4-neon"
+    elif agent in OPENCODE_FRONTIER_PERSONAS or comp == "high":
         if agent in OPENCODE_BUILDER_PERSONAS and budget in (
             "cost_saving",
             "cost_first",
@@ -534,35 +578,38 @@ def _build_opencode_candidate_chain(
             "latency_sensitive",
         ):
             desired = "high" if budget in ("cost_saving", "cost_first") else "none"
-            return list(_OPENCODE_TIER_CHAINS["opencode_builder_fast"]), desired, "gemini-4-helium"
-        desired = "max" if budget == "quality_first" else "high"
-        return list(_OPENCODE_TIER_CHAINS["opencode_frontier"]), desired, "gemini-4-neon"
-
-    if agent in OPENCODE_MICRO_PERSONAS:
+            chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_builder_fast"]), "gemini-4-helium"
+        else:
+            desired = "max" if budget == "quality_first" else "high"
+            chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_frontier"]), "gemini-4-neon"
+    elif agent in OPENCODE_MICRO_PERSONAS:
         if budget in ("speed_first", "latency_sensitive", "cost_saving", "cost_first"):
-            return list(_OPENCODE_TIER_CHAINS["opencode_bulk"][:4]), "none", "gemini-4-helium"
-        return list(_OPENCODE_TIER_CHAINS["opencode_efficient"]), "low", "gemini-4-helium"
-
-    if agent in OPENCODE_BUILDER_PERSONAS:
+            chain, desired, fallback = list(_OPENCODE_TIER_CHAINS["opencode_bulk"][:4]), "none", "gemini-4-helium"
+        else:
+            chain, desired, fallback = list(_OPENCODE_TIER_CHAINS["opencode_efficient"]), "low", "gemini-4-helium"
+    elif agent in OPENCODE_BUILDER_PERSONAS:
         if budget in ("cost_saving", "cost_first", "speed_first", "latency_sensitive"):
             desired = "high" if budget in ("cost_saving", "cost_first") else "none"
-            return list(_OPENCODE_TIER_CHAINS["opencode_builder_fast"]), desired, "gemini-4-helium"
-        desired = "max" if budget == "quality_first" else "high"
-        fallback = "gemini-4-neon" if files >= 4 else "gemini-4-helium"
-        return list(_OPENCODE_TIER_CHAINS["opencode_swe"]), desired, fallback
-
-    if agent in OPENCODE_BULK_PERSONAS:
+            chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_builder_fast"]), "gemini-4-helium"
+        else:
+            desired = "max" if budget == "quality_first" else "high"
+            fallback = "gemini-4-neon" if files >= 4 else "gemini-4-helium"
+            chain = list(_OPENCODE_TIER_CHAINS["opencode_swe"])
+    elif agent in OPENCODE_BULK_PERSONAS:
         desired = "high" if agent == "test-engineer" else "none"
-        return list(_OPENCODE_TIER_CHAINS["opencode_bulk"]), desired, "gemini-4-helium"
-
-    if comp == "medium" and files >= 4:
+        chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_bulk"]), "gemini-4-helium"
+    elif comp == "medium" and files >= 4:
         desired = "max" if budget == "quality_first" else "high"
-        return list(_OPENCODE_TIER_CHAINS["opencode_swe"]), desired, "gemini-4-neon"
+        chain, fallback = list(_OPENCODE_TIER_CHAINS["opencode_swe"]), "gemini-4-neon"
+    elif comp == "low" or budget in ("cost_saving", "cost_first"):
+        chain, desired, fallback = list(_OPENCODE_TIER_CHAINS["opencode_efficient"]), "low", "gemini-4-helium"
+    else:
+        chain, desired, fallback = list(_OPENCODE_TIER_CHAINS["opencode_swe"]), "high", "gemini-4-helium"
 
-    if comp == "low" or budget in ("cost_saving", "cost_first"):
-        return list(_OPENCODE_TIER_CHAINS["opencode_efficient"]), "low", "gemini-4-helium"
+    if active_local_build_model and agent in LOCAL_BUILD_PERSONAS and budget != "quality_first":
+        chain = [active_local_build_model] + [m for m in chain if m != active_local_build_model]
 
-    return list(_OPENCODE_TIER_CHAINS["opencode_swe"]), "high", "gemini-4-helium"
+    return chain, desired, fallback
 
 
 def _score_opencode_candidates(
@@ -612,6 +659,11 @@ def _compute_cost_tier_and_fallback(
     tier = str(meta.get("tier") or "")
     rates = meta.get("rates") or {}
     in_rate = float(rates.get("in", 0.0) or 0.0)
+    out_rate = float(rates.get("out", 0.0) or 0.0)
+
+    if in_rate == 0.0 and out_rate == 0.0 and str(meta.get("provider") or "").lower() in _LOCAL_OPENCODE_PROVIDERS:
+        fallback = "gemini-4-neon" if files >= 4 else default_fallback
+        return "$0", fallback
 
     if tier == "opencode_frontier":
         cost_tier = "$$$$" if (model == "opencode-go/kimi-k3.1-pro" or in_rate >= 2.0) else "$$$"
@@ -651,8 +703,15 @@ def _select_opencode_recommendation_with_reason(
     active_plan = get_opencode_plan(opencode_plan)
     threshold = clamp_opencode_quota_threshold(opencode_quota_threshold, DEFAULT_OPENCODE_QUOTA_THRESHOLD)
     spend_map = _normalize_monthly_spend(opencode_monthly_spend, catalog)
+    active_local = _resolve_active_local_build_model(opencode_discovered_models)
 
-    base_chain, base_effort, default_fallback = _build_opencode_candidate_chain(agent, comp, files, budget)
+    base_chain, base_effort, default_fallback = _build_opencode_candidate_chain(
+        agent,
+        comp,
+        files,
+        budget,
+        active_local_build_model=active_local,
+    )
     preferred = _resolve_preferred_opencode_model(preferred_model, catalog=catalog, available_ids=available_ids)
 
     chain: list[str] = []
@@ -666,7 +725,7 @@ def _select_opencode_recommendation_with_reason(
         desired_effort = base_effort
 
     for m in base_chain:
-        if m not in seen and m in catalog:
+        if m not in seen and (m in catalog or (active_local is not None and m == active_local)):
             chain.append(m)
             seen.add(m)
 
@@ -740,10 +799,23 @@ def _select_opencode_recommendation_with_reason(
     display_name = meta.get("display_name") or model
     effort_desc = effort if effort is not None else "default"
     allowance_desc = f"${allowance_val:g}/mo {active_plan}" if allowance_val is not None else "discovered"
+    is_local_build_selected = (
+        active_local is not None
+        and model == active_local
+        and agent in LOCAL_BUILD_PERSONAS
+        and budget != "quality_first"
+    )
     if preferred is not None and rotated_from is None:
         rationale = (
             f"Explicit OpenCode model {display_name} selected via opencode CLI "
             f"(effort={effort_desc}, {allowance_desc})."
+        )
+    elif is_local_build_selected:
+        cloud_peers = [m for m in chain if m != model][:2]
+        peer_hint = ", ".join(cloud_peers) if cloud_peers else "opencode-go/deepseek-v4.1-flash"
+        rationale = (
+            f"Prioritized local $0.00 build/implement model {model} to save tokens "
+            f"(effort={effort_desc}), with automatic 1-shot failover to cloud SWE peers ({peer_hint})."
         )
     else:
         rationale = (
@@ -780,6 +852,8 @@ def _select_opencode_recommendation_with_reason(
         "estimated_cost_tier": cost_tier,
         "fallback_model": fallback,
     }
+    if is_local_build_selected:
+        rec["local_build_priority"] = True
     if rotated_from is not None:
         rec["rotated_from"] = rotated_from
         rec["rotation_reason"] = rotation_reason
@@ -856,16 +930,21 @@ def get_failover_candidates(
     raw_model = str(model or "").strip()
     if not raw_model:
         return []
+    configured_local = get_opencode_local_build_model()
+    is_local_model = (
+        (bool(configured_local) and raw_model.lower() == configured_local.lower())
+        or ("/" in raw_model and raw_model.split("/", 1)[0].lower() in _LOCAL_OPENCODE_PROVIDERS)
+    )
     if raw_model in catalog:
         failed_canon = raw_model
-    elif raw_model in available_ids:
+    elif raw_model in available_ids or is_local_model:
         failed_canon = raw_model
     else:
         failed_canon = normalize_model_name(raw_model)
         if failed_canon not in catalog and not is_opencode_model(raw_model):
             return []
 
-    if failed_canon not in catalog and failed_canon not in available_ids:
+    if failed_canon not in catalog and failed_canon not in available_ids and not is_local_model:
         return []
 
     failed_meta = catalog.get(failed_canon) or {}
@@ -916,8 +995,16 @@ def get_failover_candidates(
     return off_peak + on_peak
 
 
-def _should_prefer_opencode_by_profile(agent: str, comp: str, files: int, budget: str) -> bool:
+def _should_prefer_opencode_by_profile(
+    agent: str,
+    comp: str,
+    files: int,
+    budget: str,
+    local_build_active: bool = False,
+) -> bool:
     """When share state is unknown, route best-fit profiles to OpenCode Go and keep simple AGY work on AGY."""
+    if local_build_active and agent in LOCAL_BUILD_PERSONAS and budget != "quality_first":
+        return True
     if budget in (
         "quality_first",
         "cost_saving",
@@ -1358,8 +1445,9 @@ def recommend_model(
             opencode_spillover_reason = "target_share_reached"
         else:
             if oc_cur is None:
+                local_build_active = _resolve_active_local_build_model(opencode_discovered_models) is not None
                 should_route_oc = opencode_mode_requested or _should_prefer_opencode_by_profile(
-                    agent, comp, files, budget
+                    agent, comp, files, budget, local_build_active=local_build_active
                 )
             else:
                 should_route_oc = True
@@ -1596,7 +1684,7 @@ def _spread_opencode_wave_peers(
         if not pg or oc_rec is None:
             continue
         chosen_model = oc_rec["model"]
-        if item["has_explicit_oc_model"]:
+        if item["has_explicit_oc_model"] or oc_rec.get("local_build_priority"):
             wave_model_counts[(pg, chosen_model)] = wave_model_counts.get((pg, chosen_model), 0) + 1
             continue
 
@@ -1782,9 +1870,16 @@ def allocate_dag_models(
                 opencode_discovered_models=opencode_discovered_models,
             )
             if oc_res is not None:
-                base_chain, _, _ = _build_opencode_candidate_chain(agent, comp, files, task_budget)
+                active_local_build = _resolve_active_local_build_model(opencode_discovered_models)
+                base_chain, _, _ = _build_opencode_candidate_chain(
+                    agent,
+                    comp,
+                    files,
+                    task_budget,
+                    active_local_build_model=active_local_build,
+                )
                 oc_res["candidate_chain_full"] = [
-                    m for m in base_chain if m in catalog
+                    m for m in base_chain if m in catalog or (active_local_build is not None and m == active_local_build)
                 ]
                 oc_res["opencode_target_share"] = round(
                     1.0 if (task_oc_forced or default_oc_forced) else oc_target_share, 4

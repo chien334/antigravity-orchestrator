@@ -1,6 +1,6 @@
 ---
 name: opencode-worker
-description: OpenCode Go CLI Worker Skill for Channel C parallel hybrid execution. Documents the 4-worker concurrent pool (ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4, disjoint file scopes), 18 curated opencode-go/* models across 4 strength tiers + dynamic auto-discovery via `opencode models`, quota-aware auto-rotation (ORCHESTRATOR_OPENCODE_PLAN go/go-plus/go-teams, 90% threshold, DeepSeek UTC 2x peak avoidance), 1-shot transient failover, secret redaction, artifact safety (`docs/reports/opencode_worker/`), and Rule 1 Carbon Security Lock.
+description: OpenCode Go CLI Worker Skill for Channel C parallel hybrid execution. Documents the 4-worker concurrent pool (ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4, disjoint file scopes), 18 curated opencode-go/* models across 4 strength tiers + dynamic auto-discovery via `opencode models`, local $0.00 build priority (ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL, default lan/qwen4-coding), quota-aware auto-rotation (ORCHESTRATOR_OPENCODE_PLAN go/go-plus/go-teams, 90% threshold, DeepSeek UTC 2x peak avoidance), 1-shot transient failover, secret redaction, artifact safety (`docs/reports/opencode_worker/`), and Rule 1 Carbon Security Lock.
 ---
 
 # OpenCode Go CLI Worker Skill (Channel C)
@@ -44,6 +44,7 @@ Key architectural invariants:
 | `ORCHESTRATOR_OPENCODE_TIMEOUT` | `int` | `600` | `1 .. 3600` (sec) | Default per-job subprocess timeout. |
 | `ORCHESTRATOR_OPENCODE_DISCOVERY_TTL` | `int` | `60` | `>= 0` (sec) | TTL cache lifetime for `opencode models` dynamic discovery (`0` forces fresh check). |
 | `ORCHESTRATOR_OPENCODE_DISCOVERY` | `bool` (`"1"`/`"0"`) | `"1"` | truthy/falsy | Allows disabling CLI subprocess discovery in isolated hermetic unit tests. |
+| `ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL` | `str` | `"lan/qwen4-coding"` | model id, or `""` to disable | Local LAN `$0.00` build/implement priority model; only prioritized when discovered via `opencode models`. |
 | `ORCHESTRATOR_AUTO_OPENCODE_ROUTING` | `bool` (`"1"`/`"0"`) | `"1"` | truthy/falsy | Controls server auto-detection in `_resolve_router_opencode_context`. |
 | `ORCHESTRATOR_OPENCODE_BIN` | `str` | unset | path or bin name | Explicit path to `opencode` binary (verified `/home/andrew/.opencode/bin/opencode`, `v2.6.4`). |
 
@@ -111,7 +112,7 @@ Key architectural invariants:
 | `test-engineer`, `scout`, `codebase-researcher` | `hy4-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `glm-5.3-flash` -> `qwen3.8-flash` | `high` (`test-engineer`) / `none` (`scout`, `gpt-6-luna`) | `gemini-4-helium` |
 | `code-simplifier`, `doc-generator`, `observability` | `glm-5.3-flash` -> `gpt-6-luna` -> `claude-haiku-5-5` -> `hy4-flash` | `low` (`none`/`low` on `speed_first`/`cost_saving`) | `gemini-4-helium` |
 
-*(Table cells omit the `opencode-go/` prefix for brevity; canonical IDs always use `opencode-go/<model>`.)*
+*(Table cells omit the `opencode-go/` prefix for brevity; canonical IDs always use `opencode-go/<model>`. For build/implement personas the discovered local `lan/qwen4-coding` model pre-empts the cloud chain — see **Local `$0.00` Build Priority** below.)*
 
 ### Rule 1 Carbon Security Lock & Rule 2 Circuit Breaker Invariants
 - **Rule 1 (Zero-Downgrade Security Guardrail)**: `security-auditor`, `has_security_impact=True`, security/auth/crypto/OWASP/CVE/RBAC/JWT/migration/vulnerability scopes, `debugger(critical)`, and `complexity == "critical"` security specs MUST remain locked to **AGY `gemini-4-carbon` (`high` effort, `invoke_subagent(Model="pro")`)**. They MUST NEVER route to OpenCode or Desktop, regardless of `prefer_opencode`, `opencode_first`, `opencode_only`, `offload_heavy_to_opencode`, or failover.
@@ -119,6 +120,20 @@ Key architectural invariants:
   - Stage 1 (`retry_count == 1`): `gemini-4-helium` (`Model="inherit"`, `xhigh`)
   - Stage 2 (`retry_count == 2`): `gemini-4-neon` (`Model="pro"`, `high`)
   - Stage 3 (`retry_count >= 3`): `gemini-4-carbon` (`Model="pro"`, `high`)
+
+### Local `$0.00` Build Priority (`lan/qwen4-coding`)
+
+`ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL` (default `lan/qwen4-coding`; set it **empty** to disable) names a LAN-hosted model that `router.py` prioritizes **ahead of the cloud Tier-3 SWE chain** for build/implement work, but only when that model id is actually discovered by `opencode models`:
+
+- **Eligible personas**: `builder`, `software-builder`, `ui-builder`, `frontend-engineer`, `backend-engineer`, `fullstack-engineer`, `implementer`.
+- **`$0.00` cost**: no monthly allowance consumption, no quota rotation, and no DeepSeek `2x` peak exposure.
+- **No `#variant` suffix**: the LAN model exposes no reasoning-effort variants, so dispatch omits `--reasoning-effort` and the No-Variant Model Guard builds `opencode run -m lan/qwen4-coding --format json --thinking --auto`.
+- **Never eligible**: `quality_first` budget mode, Rule 1 security tasks (permanently locked to AGY `gemini-4-carbon`), and Rule 2 retries (`retry_count >= 1`) — all keep their existing cloud/AGY routing.
+- **1-shot failover**: if the LAN server is unreachable, the worker fails over once to the cloud SWE peers `opencode-go/deepseek-v4.1-flash` -> `opencode-go/gpt-5.6-luna` (normal transient-failover rules apply; results record `attempt_count=2`, `failover_from_model`, `failover_reason`).
+
+```bash
+python3 ~/.gemini/tools/orchestrator/client.py opencode-dispatch --task <ID> --agent builder --model lan/qwen4-coding --workspace . --sync --prompt "<BOUNDED_PROMPT>"
+```
 
 ---
 
@@ -184,7 +199,7 @@ python3 ~/.gemini/tools/orchestrator/client.py opencode-jobs --limit 20 --format
 python3 ~/.gemini/tools/orchestrator/client.py opencode-cancel --job-id oc-20261218-a1b2
 ```
 
-- `opencode-dispatch` accepts `--sync` / `--async` (mutually exclusive, default async), `--task`, `--agent`, `--model`, optional `--reasoning-effort` (omit for no-variant models such as `opencode-go/mimo-v2.6-pro`), `--workspace`, and `--prompt` / `--prompt-file`.
+- `opencode-dispatch` accepts `--sync` / `--async` (mutually exclusive, default async), `--task`, `--agent`, `--model`, optional `--reasoning-effort` (omit for no-variant models such as `opencode-go/mimo-v2.6-pro` and `lan/qwen4-coding`), `--workspace`, and `--prompt` / `--prompt-file`.
 - Dispatch model: `opencode run -m <provider/model#variant> --format json --thinking --auto` (variant suffix omitted when the model has no effort variants).
 - REST equivalents: `GET /api/opencode/status`, `POST /api/opencode/dispatch`, `GET /api/opencode/jobs`, `GET /api/opencode/jobs/{job_id}`, `POST /api/opencode/cancel`, `POST /api/opencode/jobs/{job_id}/cancel`.
 

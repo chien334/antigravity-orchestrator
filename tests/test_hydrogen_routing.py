@@ -644,6 +644,7 @@ class TestHydrogenE2ERESTAndDashboard(unittest.TestCase):
             "complexity": "medium",
             "retry_count": 0,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         self.assertEqual(d1["recommendation"]["model"], "gemini-4-helium")
@@ -655,6 +656,7 @@ class TestHydrogenE2ERESTAndDashboard(unittest.TestCase):
             "complexity": "medium",
             "retry_count": 1,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         self.assertEqual(d2["recommendation"]["model"], "gemini-4-helium")
@@ -666,6 +668,7 @@ class TestHydrogenE2ERESTAndDashboard(unittest.TestCase):
             "complexity": "medium",
             "retry_count": 2,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         self.assertEqual(d3["recommendation"]["model"], "gemini-4-neon")
@@ -679,6 +682,7 @@ class TestHydrogenE2ERESTAndDashboard(unittest.TestCase):
             "complexity": "medium",
             "retry_count": 3,
             "desktop_available": False,
+            "opencode_available": False,
         })
         self.assertEqual(status, 200)
         self.assertEqual(d4["recommendation"]["model"], "gemini-4-carbon")

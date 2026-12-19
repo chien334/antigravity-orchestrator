@@ -631,6 +631,201 @@ class TestOpenCodeRouter(unittest.TestCase):
         self.assertNotIn("opencode-go/gpt-5.6-luna", peers)
         self.assertEqual(peers[0], "opencode-go/minimax-m3.1-flash")
 
+    def test_local_qwen4_coding_build_priority_failover_and_guardrails(self):
+        """Local $0.00 lan/qwen4-coding discovery, build priority, guardrails, failover, disable switch, and preflight text."""
+        clear_opencode_discovery_cache()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                models_json = Path(tmp) / "models.json"
+                models_json.write_text(
+                    json.dumps({
+                        "lan": {
+                            "models": {
+                                "qwen4-coding": {
+                                    "name": "Qwen4 Coding LAN",
+                                    "limit": {"context": 131072, "output": 32768},
+                                }
+                            }
+                        }
+                    }),
+                    encoding="utf-8",
+                )
+                fake_proc = subprocess.CompletedProcess(
+                    args=["/bin/sh", "models"],
+                    returncode=0,
+                    stdout="opencode-go/deepseek-v4.1-flash\nlan/qwen4-coding\n",
+                    stderr="",
+                )
+                with mock.patch("models.subprocess.run", return_value=fake_proc), \
+                     mock.patch("models._resolve_opencode_binary", return_value="/bin/sh"), \
+                     mock.patch.dict(os.environ, {"ORCHESTRATOR_OPENCODE_DISCOVERY": "1", "ORCHESTRATOR_OPENCODE_DISCOVERY_TTL": "60"}):
+                    discovered = discover_opencode_models(
+                        force_refresh=True, binary_path="/bin/sh", models_json_path=models_json
+                    )
+
+            # 1. Discovery classification for lan/qwen4-coding
+            self.assertIn("lan/qwen4-coding", discovered)
+            meta = discovered["lan/qwen4-coding"]
+            self.assertEqual(meta["tier"], "opencode_swe")
+            self.assertEqual(meta["rates"], {"in": 0.0, "out": 0.0, "cache": 0.0})
+            self.assertEqual(meta["supported_reasoning_efforts"], [])
+            self.assertIsNone(meta["default_reasoning_effort"])
+            for persona in (
+                "builder",
+                "software-builder",
+                "ui-builder",
+                "frontend-engineer",
+                "backend-engineer",
+                "fullstack-engineer",
+                "implementer",
+            ):
+                self.assertIn(persona, meta["target_personas"])
+
+            # 2. recommend_model prioritizes lan/qwen4-coding for build/implement personas (even file_count=1)
+            with mock.patch("models.discover_opencode_models", return_value=discovered), \
+                 mock.patch.dict(os.environ, {"ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL": "lan/qwen4-coding"}):
+                for persona, fcount in (
+                    ("builder", 1),
+                    ("implementer", 1),
+                    ("backend-engineer", 2),
+                    ("fullstack-engineer", 4),
+                ):
+                    with self.subTest(persona=persona, file_count=fcount):
+                        rec = recommend_model(
+                            agent_type=persona,
+                            complexity="medium",
+                            file_count=fcount,
+                            desktop_available=False,
+                            opencode_available=True,
+                            opencode_discovered_models=discovered,
+                            at_utc=OFF_PEAK_UTC,
+                        )["recommendation"]
+                        self.assertEqual(rec["model"], "lan/qwen4-coding")
+                        self.assertEqual(rec["estimated_cost_tier"], "$0")
+                        self.assertIsNone(rec["reasoning_effort"])
+                        self.assertTrue(rec.get("local_build_priority"))
+                        self.assertEqual(rec["execution_mode"], "opencode_cli")
+
+                # 3. budget_mode="quality_first" bypasses local lan/qwen4-coding for frontier cloud models
+                rec_qf = recommend_model(
+                    agent_type="builder",
+                    complexity="high",
+                    file_count=5,
+                    budget_mode="quality_first",
+                    desktop_available=False,
+                    opencode_available=True,
+                    opencode_discovered_models=discovered,
+                    at_utc=OFF_PEAK_UTC,
+                )["recommendation"]
+                self.assertNotEqual(rec_qf["model"], "lan/qwen4-coding")
+                self.assertTrue(str(rec_qf["model"]).startswith("opencode-go/"))
+                self.assertEqual(rec_qf["tier"], "opencode_frontier")
+                self.assertFalse(rec_qf.get("local_build_priority", False))
+
+                # 4. Rule 1 (security-auditor, has_security_impact=True, complexity="critical") locked to gemini-4-carbon
+                for sec_kwargs in (
+                    {"agent_type": "security-auditor", "complexity": "medium"},
+                    {"agent_type": "builder", "complexity": "medium", "has_security_impact": True},
+                    {"agent_type": "builder", "complexity": "critical"},
+                ):
+                    with self.subTest(rule1=sec_kwargs):
+                        rec_sec = recommend_model(
+                            desktop_available=False,
+                            opencode_available=True,
+                            opencode_discovered_models=discovered,
+                            at_utc=OFF_PEAK_UTC,
+                            **sec_kwargs,
+                        )["recommendation"]
+                        self.assertEqual(rec_sec["model"], "gemini-4-carbon")
+                        self.assertEqual(rec_sec["reasoning_effort"], "high")
+                        self.assertNotEqual(rec_sec.get("execution_mode"), "opencode_cli")
+
+                # Rule 2 (retry_count=1) stays on AGY API gemini-4-helium xhigh (never lan/qwen4-coding)
+                rec_retry1 = recommend_model(
+                    agent_type="builder",
+                    complexity="medium",
+                    file_count=1,
+                    retry_count=1,
+                    desktop_available=False,
+                    opencode_available=True,
+                    opencode_discovered_models=discovered,
+                    at_utc=OFF_PEAK_UTC,
+                )["recommendation"]
+                self.assertEqual(rec_retry1["model"], "gemini-4-helium")
+                self.assertEqual(rec_retry1["reasoning_effort"], "xhigh")
+
+                # 5. get_failover_candidates("lan/qwen4-coding", ...) returns cloud SWE peers excluding lan/qwen4-coding
+                failover_off_peak = get_failover_candidates(
+                    "lan/qwen4-coding",
+                    agent_type="builder",
+                    at_utc=OFF_PEAK_UTC,
+                )
+                self.assertNotIn("lan/qwen4-coding", failover_off_peak)
+                self.assertIn("opencode-go/deepseek-v4.1-flash", failover_off_peak)
+                self.assertIn("opencode-go/gpt-5.6-luna", failover_off_peak)
+                self.assertEqual(failover_off_peak[0], "opencode-go/deepseek-v4.1-flash")
+
+                failover_peak = get_failover_candidates(
+                    "lan/qwen4-coding",
+                    agent_type="builder",
+                    at_utc=PEAK_UTC,
+                )
+                self.assertNotIn("lan/qwen4-coding", failover_peak)
+                self.assertEqual(failover_peak[0], "opencode-go/gpt-5.6-luna")
+
+            # 6. Setting ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL="" disables local priority cleanly
+            with mock.patch("models.discover_opencode_models", return_value=discovered), \
+                 mock.patch.dict(os.environ, {"ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL": ""}):
+                rec_disabled = recommend_model(
+                    agent_type="builder",
+                    complexity="medium",
+                    file_count=5,
+                    desktop_available=False,
+                    opencode_available=True,
+                    opencode_discovered_models=discovered,
+                    at_utc=OFF_PEAK_UTC,
+                )["recommendation"]
+                self.assertEqual(rec_disabled["model"], "opencode-go/deepseek-v4.1-flash")
+                self.assertFalse(rec_disabled.get("local_build_priority", False))
+
+                rec_disabled_small = recommend_model(
+                    agent_type="builder",
+                    complexity="medium",
+                    file_count=1,
+                    desktop_available=False,
+                    opencode_available=True,
+                    opencode_discovered_models=discovered,
+                    at_utc=OFF_PEAK_UTC,
+                )["recommendation"]
+                self.assertEqual(rec_disabled_small["model"], "gemini-4-helium")
+
+            # 7. format_preflight_text() displays Local Build Priority: lan/qwen4-coding ($0.00) when active
+            preflight_payload = {
+                "execution_mode": "HYBRID_OPENCODE",
+                "desktop_ready": False,
+                "opencode_ready": True,
+                "workspace": ".",
+                "opencode_local_build_model": "lan/qwen4-coding",
+                "opencode": {
+                    "ready": True,
+                    "max_concurrency": 4,
+                    "plan": "go",
+                    "local_build_model": "lan/qwen4-coding",
+                    "discovered_models": ["lan/qwen4-coding"],
+                },
+                "directives": {},
+            }
+            text_active = format_preflight_text(preflight_payload)
+            self.assertIn("Local Build Priority: lan/qwen4-coding ($0.00)", text_active)
+            self.assertIn("--model lan/qwen4-coding", text_active)
+
+            preflight_inactive = dict(preflight_payload, opencode_local_build_model=None, opencode={"ready": True, "max_concurrency": 4, "plan": "go"})
+            with mock.patch.dict(os.environ, {"ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL": ""}):
+                text_inactive = format_preflight_text(preflight_inactive)
+            self.assertNotIn("Local Build Priority:", text_inactive)
+        finally:
+            clear_opencode_discovery_cache()
+
     def test_compute_model_analytics_dedup_and_active_models(self):
         tasks = [
             {

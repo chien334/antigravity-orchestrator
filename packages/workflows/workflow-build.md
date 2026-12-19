@@ -1,6 +1,6 @@
 ---
 name: workflow-build
-description: Stage 3 Implementation Workflow - Execute Triple-Channel parallel build slices from docs/plans/{feature_id}.plan.md concurrently across Channel A Gemini.app Desktop (max 1 heavy slice/wave with --allow-edits), Channel B AGY Fleet, and Channel C OpenCode Go CLI (4-worker parallel pool, 45% share, 18 curated + discovered models, quota rotation & 1-shot failover) on disjoint files
+description: Stage 3 Implementation Workflow - Execute Triple-Channel parallel build slices from docs/plans/{feature_id}.plan.md concurrently across Channel A Gemini.app Desktop (max 1 heavy slice/wave with --allow-edits), Channel B AGY Fleet, and Channel C OpenCode Go CLI (4-worker parallel pool, 45% share, 18 curated + discovered models, local $0.00 lan/qwen4-coding build priority, quota rotation & 1-shot failover) on disjoint files
 ---
 
 # Stage 3: Parallel Software Implementation Workflow
@@ -24,6 +24,7 @@ description: Stage 3 Implementation Workflow - Execute Triple-Channel parallel b
     - **OpenCode 4-Worker Parallel Pool**: `ORCHESTRATOR_OPENCODE_MAX_CONCURRENCY=4` (clamped `1..8`) runs up to **4 concurrent `opencode run` subprocesses** (`opencode-worker-0..3`, `concurrency_safe=True`, `SAFE (pool 4)`). Concurrent OpenCode jobs MUST own strictly disjoint files; overlapping files require `depends_on` ordering. Cancelling one job terminates only that job's subprocess.
     - **18 Curated Models Across 4 Tiers + Dynamic Discovery**: Tier-1 frontier (`glm-5.4`, `glm-5.3`, `kimi-k3.1-pro`, `qwen4-max`, `qwen3.8-max`, `grok-4.7`) for non-security strong personas (`spec-engineer`, `task-planner`, `code-reviewer`, `debugger`, `performance-auditor` eligible when non-security); Tier-2 reasoning (`deepseek-v4-pro`, `minimax-m4`, `mimo-v2.6-pro`) for `debugger`/`performance-auditor`; Tier-3 SWE (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-fast`, `gpt-5.6-luna`, `minimax-m3.1-flash`, `qwen3.8-flash`) for builders; Tier-4 efficient/bulk (`gpt-6-luna`, `claude-haiku-5-5`, `glm-5.3-flash`, `hy4-flash`) for docs/micro/tests/bulk. Additional installed models discovered dynamically via `opencode models` (TTL cache `ORCHESTRATOR_OPENCODE_DISCOVERY_TTL=60`, enriched from `~/.cache/opencode/models.json`).
     - **Quota/Peak Auto-Rotation & 1-Shot Failover**: Router tracks monthly spend in SQLite `opencode_jobs` against `ORCHESTRATOR_OPENCODE_PLAN` (`go`/`go-plus`/`go-teams`), rotates at `>=90%` (`ORCHESTRATOR_OPENCODE_QUOTA_THRESHOLD`) or DeepSeek UTC Mon–Fri `01:00–04:00`/`06:00–10:00` `2x` peak (e.g., builder -> `gpt-5.6-luna`), spills to AGY API at 100% (`allowance_exhausted`). Worker fails over once on transient `timed_out`/429/5xx/network errors (`attempt_count=2`, `failover_from_model`, `failover_reason`); never on `rejected_secrets`, `cancelled`, or auth errors.
+    - **Local `$0.00` Build Priority**: `ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL` (default `lan/qwen4-coding`; set empty to disable) is prioritized automatically by `router.py` for `builder`, `software-builder`, `ui-builder`, `frontend-engineer`, `backend-engineer`, `fullstack-engineer`, and `implementer` slices whenever `lan/qwen4-coding` is discovered via `opencode models`. It costs `$0.00`, carries **no `#variant` suffix** (omit `--reasoning-effort`), and fails over once to the cloud SWE peers `opencode-go/deepseek-v4.1-flash` / `opencode-go/gpt-5.6-luna` when the LAN server is unreachable. It is never used for `quality_first`, Rule 1 security tasks (locked to `gemini-4-carbon`), or Rule 2 retries (`retry_count >= 1`).
   - **When `HYBRID_OPENCODE` (`desktop_ready == false`, `opencode_ready == true`)**:
     ⚙️ Dispatch ~45% of non-security eligible slices to Channel C OpenCode (up to 4 concurrent workers, `--sync`) and ~55% to Channel B AGY Subagents (`Model="inherit"` for `<=3` files, `Model="pro"` for `>=4` files), all on disjoint files.
   - **Additional Multi-File Slices (`file_count >= 4` spillover or `API_ONLY_100` mode)**:
@@ -73,13 +74,18 @@ description: Stage 3 Implementation Workflow - Execute Triple-Channel parallel b
      --prompt "Implement {TASK_ID} from docs/plans/{feature_id}.plan.md. Scope strictly limited to {TARGET_FILES}. Do not modify files owned by sibling workers."
    ```
    *(No-variant models such as `opencode-go/mimo-v2.6-pro` omit `--reasoning-effort`; command omits `#variant` automatically. Check pool slots, plan, quota status via `client.py opencode-status`.)*
-4. **3-Stage Fast-Retry & Circuit Breaker Handling (Channel B API Only)**:
+4. **Channel C Local `$0.00` Build Dispatch** (when `lan/qwen4-coding` is discovered via `opencode models`):
+   ```bash
+   python3 ~/.gemini/tools/orchestrator/client.py opencode-dispatch --task "{TASK_ID}" --agent builder --model lan/qwen4-coding --workspace . --sync --prompt "<BOUNDED_PROMPT>"
+   ```
+   *(Local priority applies to `builder`, `software-builder`, `ui-builder`, `frontend-engineer`, `backend-engineer`, `fullstack-engineer`, `implementer`; never for `quality_first`, Rule 1 security tasks, or Rule 2 retries. Unreachable LAN server -> 1-shot failover to `opencode-go/deepseek-v4.1-flash` / `opencode-go/gpt-5.6-luna`. Set `ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL=""` to disable.)*
+5. **3-Stage Fast-Retry & Circuit Breaker Handling (Channel B API Only)**:
    - **Stage 1 (`retry_count == 1`)**: `invoke_subagent(Model="inherit")` on `gemini-4-helium` (`--reasoning-effort xhigh`).
    - **Stage 2 (`retry_count == 2`)**: `invoke_subagent(Model="pro")` on `gemini-4-neon` (`--reasoning-effort high`).
    - **Stage 3 (`retry_count >= 3` or security impact)**: `invoke_subagent(Model="pro")` on `gemini-4-carbon` (`--reasoning-effort high`).
-5. **Record Token Consumption & Progress**:
+6. **Record Token Consumption & Progress**:
    - Update progress incrementally (e.g. 50%, 80%). Linked OpenCode jobs auto-sync `tasks` rows (`running -> completed/failed/cancelled`, tokens, artifact pointer, `synced_to_task=1`) without double-counting; standalone OpenCode jobs remain unlinked.
-6. **Emit Completion Telemetry**:
+7. **Emit Completion Telemetry**:
    ```bash
    python3 ~/.gemini/tools/orchestrator/client.py update \
      --task "{TASK_ID}" \
@@ -104,7 +110,7 @@ description: Stage 3 Implementation Workflow - Execute Triple-Channel parallel b
    ```markdown
    ### Worker Handoff: {TASK_ID}
    - **Status**: COMPLETED
-   - **Channel / Model**: Channel A (`gemini-desktop-app`) | Channel B (`gemini-4-helium` / `gemini-4-neon`) | Channel C (`opencode-go/<model>`, attempt_count, failover_from_model/failover_reason if any)
+   - **Channel / Model**: Channel A (`gemini-desktop-app`) | Channel B (`gemini-4-helium` / `gemini-4-neon`) | Channel C (`opencode-go/<model>` or local `lan/qwen4-coding`, attempt_count, failover_from_model/failover_reason if any)
    - **Files Modified**:
      * `path/to/file1.py`
      * `path/to/file2.ts`

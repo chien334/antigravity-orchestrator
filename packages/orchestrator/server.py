@@ -49,6 +49,7 @@ DEFAULT_DB_PATH = os.environ.get(
 try:
     from models import (
         DEFAULT_DESKTOP_TARGET_SHARE,
+        DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
         DEFAULT_OPENCODE_MAX_CONCURRENCY,
         DEFAULT_OPENCODE_QUOTA_THRESHOLD,
         DEFAULT_OPENCODE_TARGET_SHARE,
@@ -70,6 +71,7 @@ try:
         get_model_metadata,
         get_opencode_allowance_summary,
         get_opencode_allowance_totals,
+        get_opencode_local_build_model,
         get_opencode_models,
         get_opencode_plan,
         get_pricing_multiplier,
@@ -95,6 +97,7 @@ except ImportError:
     try:
         from packages.orchestrator.models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
             DEFAULT_OPENCODE_MAX_CONCURRENCY,
             DEFAULT_OPENCODE_QUOTA_THRESHOLD,
             DEFAULT_OPENCODE_TARGET_SHARE,
@@ -116,6 +119,7 @@ except ImportError:
             get_model_metadata,
             get_opencode_allowance_summary,
             get_opencode_allowance_totals,
+            get_opencode_local_build_model,
             get_opencode_models,
             get_opencode_plan,
             get_pricing_multiplier,
@@ -140,6 +144,7 @@ except ImportError:
     except ImportError:
         from .models import (
             DEFAULT_DESKTOP_TARGET_SHARE,
+            DEFAULT_OPENCODE_LOCAL_BUILD_MODEL,
             DEFAULT_OPENCODE_MAX_CONCURRENCY,
             DEFAULT_OPENCODE_QUOTA_THRESHOLD,
             DEFAULT_OPENCODE_TARGET_SHARE,
@@ -161,6 +166,7 @@ except ImportError:
             get_model_metadata,
             get_opencode_allowance_summary,
             get_opencode_allowance_totals,
+            get_opencode_local_build_model,
             get_opencode_models,
             get_opencode_plan,
             get_pricing_multiplier,
@@ -3452,9 +3458,27 @@ class StateStore:
         status_dict["lock_busy"] = bool(status_dict.get("lock_busy", False) or live_busy)
         status_dict["pool_busy"] = bool(status_dict.get("pool_busy", False) or status_dict["lock_busy"] or live_busy)
         status_dict["busy"] = status_dict["pool_busy"]
-        if "discovered_models" not in status_dict:
+        had_explicit_discovered = "discovered_models" in status_dict
+        if not had_explicit_discovered:
             status_dict["discovered_models"] = sorted(discovered_oc.keys())
         status_dict.setdefault("discovered_models_count", len(status_dict["discovered_models"]))
+        configured_local_build = get_opencode_local_build_model()
+        active_local_build: str | None = None
+        if configured_local_build:
+            cfg_lower = configured_local_build.lower()
+            for dm in (status_dict.get("discovered_models") or []):
+                dm_str = str(dm or "").strip()
+                if dm_str.lower() == cfg_lower:
+                    active_local_build = dm_str
+                    break
+            if active_local_build is None and not had_explicit_discovered:
+                for dm in discovered_oc:
+                    dm_str = str(dm or "").strip()
+                    if dm_str.lower() == cfg_lower:
+                        active_local_build = dm_str
+                        break
+        status_dict["local_build_model"] = active_local_build
+        status_dict["configured_local_build_model"] = configured_local_build
         status_dict.setdefault("allowance", allowance_summary)
         status_dict.setdefault("allowance_totals", allowance_totals)
 
@@ -3476,6 +3500,8 @@ class StateStore:
             "opencode_plan": active_plan,
             "quota_threshold": quota_threshold,
             "opencode_max_concurrency": max_conc,
+            "local_build_model": active_local_build,
+            "configured_local_build_model": configured_local_build,
             "discovered_opencode_models": discovered_oc,
             "monthly_spend_by_model": spend_snapshot["spend_by_model"],
             "quota_status": spend_snapshot["quota_status"],
@@ -3526,7 +3552,11 @@ class StateStore:
             oc["lock_busy"] = bool(oc.get("lock_busy") or live_busy)
             oc["pool_busy"] = bool(oc.get("pool_busy") or oc["lock_busy"] or live_busy)
             oc["busy"] = oc["pool_busy"]
+            oc.setdefault("configured_local_build_model", get_opencode_local_build_model())
+            oc.setdefault("local_build_model", snapshot.get("local_build_model"))
             snapshot["opencode"] = oc
+            snapshot.setdefault("local_build_model", oc.get("local_build_model"))
+            snapshot.setdefault("configured_local_build_model", oc.get("configured_local_build_model"))
             return snapshot
 
         fresh = self.get_opencode_status()
@@ -6502,11 +6532,27 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 if raw_busy is not None
                 else False
             )
-            discovered_models = (
-                raw_discovered
-                if raw_discovered is not None
-                else (discover_opencode_models() if available else None)
-            )
+            if raw_discovered is not None:
+                discovered_models = raw_discovered
+            elif available:
+                cached = GLOBAL_STORE._get_cached_opencode_status()
+                oc_info = cached.get("opencode", {}) if isinstance(cached, dict) else {}
+                if "discovered_models" in oc_info:
+                    raw_list = oc_info.get("discovered_models") or []
+                    if raw_list:
+                        full_meta = cached.get("discovered_opencode_models") or {}
+                        disc_map: dict[str, Any] = {}
+                        for mid in raw_list:
+                            mid_str = str(mid or "").strip()
+                            if mid_str and mid_str not in OPENCODE_MODELS:
+                                disc_map[mid_str] = dict(full_meta.get(mid_str) or {})
+                        discovered_models = disc_map if disc_map else None
+                    else:
+                        discovered_models = None
+                else:
+                    discovered_models = discover_opencode_models()
+            else:
+                discovered_models = None
             return {
                 "opencode_available": available,
                 "opencode_queue_busy": busy,
@@ -6575,6 +6621,18 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
 
         if raw_discovered is not None:
             discovered_models = raw_discovered
+        elif available and "discovered_models" in oc_info:
+            raw_list = oc_info.get("discovered_models") or []
+            if raw_list:
+                full_meta = cached.get("discovered_opencode_models") or {}
+                disc_map = {}
+                for mid in raw_list:
+                    mid_str = str(mid or "").strip()
+                    if mid_str and mid_str not in OPENCODE_MODELS:
+                        disc_map[mid_str] = dict(full_meta.get(mid_str) or {})
+                discovered_models = disc_map if disc_map else None
+            else:
+                discovered_models = None
         else:
             disc_map = dict(discover_opencode_models() or {}) if available else {}
             for mid in (oc_info.get("discovered_models") or []):

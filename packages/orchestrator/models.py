@@ -264,6 +264,16 @@ DEFAULT_OPENCODE_DISCOVERY_TTL: int = _parse_int_clamped(
     low=0,
     high=None,
 )
+DEFAULT_OPENCODE_LOCAL_BUILD_MODEL: str = "lan/qwen4-coding"
+
+
+def get_opencode_local_build_model(override: str | None = None) -> str:
+    """Resolve preferred $0.00 local/LAN build model (empty string disables local build priority)."""
+    if override is not None:
+        return str(override).strip()
+    return str(
+        os.environ.get("ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL", DEFAULT_OPENCODE_LOCAL_BUILD_MODEL)
+    ).strip()
 
 _PEAK_DS_MULTIPLIER: list[dict] = [
     {
@@ -1192,6 +1202,24 @@ def _lookup_json_model_entry(models_data: dict[str, Any], provider: str, model_i
     return {}
 
 
+_LOCAL_OPENCODE_PROVIDERS: frozenset[str] = frozenset({
+    "lan",
+    "ollama",
+    "local",
+    "lmstudio",
+    "vllm",
+})
+_LOCAL_BUILD_TARGET_PERSONAS: tuple[str, ...] = (
+    "builder",
+    "software-builder",
+    "ui-builder",
+    "frontend-engineer",
+    "backend-engineer",
+    "fullstack-engineer",
+    "implementer",
+)
+
+
 def _build_discovered_opencode_entry(
     canon_id: str,
     provider: str,
@@ -1199,10 +1227,16 @@ def _build_discovered_opencode_entry(
     models_data: dict[str, Any],
 ) -> dict[str, Any]:
     raw_entry = _lookup_json_model_entry(models_data, provider, model_id)
-    is_free_or_local = model_id.lower().endswith("-free") or provider.lower() == "ollama"
+    prov_lower = provider.lower()
+    mid_lower = model_id.lower()
+    is_local_provider = prov_lower in _LOCAL_OPENCODE_PROVIDERS
+    is_local_coding_model = is_local_provider and any(
+        tok in mid_lower for tok in ("cod", "coding", "coder")
+    )
+    is_free_or_local = mid_lower.endswith("-free") or is_local_provider
 
     raw_cost = raw_entry.get("cost") if isinstance(raw_entry.get("cost"), dict) else {}
-    if is_free_or_local and not raw_cost:
+    if is_local_coding_model or (is_free_or_local and not raw_cost):
         rates = {"in": 0.0, "out": 0.0, "cache": 0.0}
     else:
         rates = {
@@ -1215,19 +1249,26 @@ def _build_discovered_opencode_entry(
     max_context = _safe_positive_int(raw_limit.get("context"), 128_000)
     max_output = _safe_positive_int(raw_limit.get("output"), 32_768)
 
-    efforts = _extract_reasoning_efforts(raw_entry)
-    if efforts:
-        if "high" in efforts:
-            default_effort: str | None = "high"
-        elif "medium" in efforts:
-            default_effort = "medium"
-        else:
-            default_effort = efforts[-1]
+    if is_local_coding_model:
+        efforts: list[str] = []
+        default_effort: str | None = None
+        tier = "opencode_swe"
+        target_personas = list(_LOCAL_BUILD_TARGET_PERSONAS)
     else:
-        default_effort = None
+        efforts = _extract_reasoning_efforts(raw_entry)
+        if efforts:
+            if "high" in efforts:
+                default_effort = "high"
+            elif "medium" in efforts:
+                default_effort = "medium"
+            else:
+                default_effort = efforts[-1]
+        else:
+            default_effort = None
+        tier = _infer_opencode_tier(rates["in"])
+        target_personas = []
 
-    tier = _infer_opencode_tier(rates["in"])
-    if provider.lower() == "opencode-go":
+    if prov_lower == "opencode-go":
         usage = dict(_TIER_DEFAULT_GO_USAGE.get(tier, _TIER_DEFAULT_GO_USAGE["opencode_bulk"]))
         allowance_usd: int | float | None = usage["go"]
     else:
@@ -1261,7 +1302,7 @@ def _build_discovered_opencode_entry(
         "max_context_tokens": max_context,
         "max_output_tokens": max_output,
         "ui_badge": badge,
-        "target_personas": [],
+        "target_personas": target_personas,
     }
 
 
@@ -1277,6 +1318,8 @@ def _copy_discovered_map(entries: dict[str, dict]) -> dict[str, dict]:
             item["supported_reasoning_efforts"] = list(item["supported_reasoning_efforts"])
         if isinstance(item.get("ui_badge"), dict):
             item["ui_badge"] = dict(item["ui_badge"])
+        if isinstance(item.get("target_personas"), list):
+            item["target_personas"] = list(item["target_personas"])
         copied[k] = item
     return copied
 

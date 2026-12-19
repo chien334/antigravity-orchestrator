@@ -365,6 +365,40 @@ def _format_opencode_dispatch_command(
     return " ".join(parts)
 
 
+def _resolve_local_build_model_from_oc_info(
+    oc_info: Any,
+    oc_status_res: Any = None,
+) -> Optional[str]:
+    """Extract active $0.00 local build model ID from OpenCode status payloads."""
+    if isinstance(oc_info, dict):
+        direct = oc_info.get("local_build_model")
+        if direct and str(direct).strip():
+            return str(direct).strip()
+    if isinstance(oc_status_res, dict):
+        top_direct = oc_status_res.get("local_build_model")
+        if top_direct and str(top_direct).strip():
+            return str(top_direct).strip()
+    configured = (
+        str(_models.get_opencode_local_build_model()).strip()
+        if _models is not None and hasattr(_models, "get_opencode_local_build_model")
+        else str(os.environ.get("ORCHESTRATOR_OPENCODE_LOCAL_BUILD_MODEL", "lan/qwen4-coding")).strip()
+    )
+    if not configured:
+        return None
+    discovered = []
+    if isinstance(oc_info, dict) and oc_info.get("discovered_models"):
+        discovered = oc_info.get("discovered_models") or []
+    elif isinstance(oc_status_res, dict) and oc_status_res.get("discovered_opencode_models"):
+        raw_disc = oc_status_res.get("discovered_opencode_models")
+        discovered = list(raw_disc.keys()) if isinstance(raw_disc, dict) else list(raw_disc or [])
+    cfg_lower = configured.lower()
+    for item in discovered:
+        item_str = str(item or "").strip()
+        if item_str.lower() == cfg_lower:
+            return item_str
+    return None
+
+
 def _build_channel_c_directive(
     client_cmd: str,
     ws_display: str,
@@ -372,11 +406,12 @@ def _build_channel_c_directive(
     max_concurrency: int,
     plan: str,
     opencode_model: Optional[str] = None,
+    local_build_model: Optional[str] = None,
 ) -> dict[str, Any]:
     """Construct the Channel C directive payload shared across TRIPLE_CHANNEL and HYBRID_OPENCODE."""
     cmd_model = opencode_model or "opencode-go/deepseek-v4.1-flash"
     cmd_effort = _default_opencode_effort_for_model(cmd_model)
-    return {
+    directive: dict[str, Any] = {
         "engine": "opencode_cli",
         "target_share": round(float(target_opencode_share), 4),
         "max_concurrency": int(max_concurrency),
@@ -407,6 +442,19 @@ def _build_channel_c_directive(
             sync=True,
         ),
     }
+    clean_local = str(local_build_model).strip() if local_build_model and str(local_build_model).strip() else None
+    if clean_local:
+        directive["local_build_model"] = clean_local
+        directive["local_build_command_template"] = _format_opencode_dispatch_command(
+            client_cmd=client_cmd,
+            task_id="<TASK_ID>",
+            agent_type="builder",
+            model=clean_local,
+            reasoning_effort=None,
+            workspace=ws_display,
+            sync=True,
+        )
+    return directive
 
 
 def _format_desktop_ask_command(
@@ -582,6 +630,9 @@ def format_preflight_text(res: dict) -> str:
         )
 
     if oc_ready or mode in ("TRIPLE_CHANNEL", "HYBRID_OPENCODE"):
+        oc_local_build = res.get("opencode_local_build_model") or _resolve_local_build_model_from_oc_info(
+            oc_info, oc_status_res
+        )
         ch_c_dir = directives.get("channel_c") or _build_channel_c_directive(
             client_cmd=client_cmd,
             ws_display=ws,
@@ -589,6 +640,7 @@ def format_preflight_text(res: dict) -> str:
             max_concurrency=oc_max_conc,
             plan=oc_plan,
             opencode_model=res.get("opencode_model"),
+            local_build_model=oc_local_build,
         )
         cmd_tpl = ch_c_dir.get("command_template") or _format_opencode_dispatch_command(
             client_cmd=client_cmd,
@@ -606,6 +658,19 @@ def format_preflight_text(res: dict) -> str:
         )
         lines.append("  Execution Tool: `run_command` with `WaitMsBeforeAsync: 500` (`--sync`, disjoint file scopes per parallel worker)")
         lines.append(f"  Command Template:\n    {cmd_tpl}")
+        local_build = ch_c_dir.get("local_build_model") or oc_local_build
+        if local_build:
+            local_cmd = ch_c_dir.get("local_build_command_template") or _format_opencode_dispatch_command(
+                client_cmd=client_cmd,
+                task_id="<TASK_ID>",
+                agent_type="builder",
+                model=local_build,
+                reasoning_effort=None,
+                workspace=ws,
+                sync=True,
+            )
+            lines.append(f"  Local Build Priority: {local_build} ($0.00)")
+            lines.append(f"  Local Build Cmd:\n    {local_cmd}")
         lines.append("  Owned Roles:    spec-engineer, task-planner, code-reviewer, debugger (non-critical), performance-auditor, builder, test-engineer, scout, code-simplifier, doc-generator")
         lines.append(f"  Preferred Models: {', '.join(ch_c_dir.get('models') or _OPENCODE_DIRECTIVE_MODELS)}")
 
@@ -1357,6 +1422,7 @@ class OrchestratorClient:
         )
         oc_max_conc = int(oc_info_dict.get("max_concurrency") or _default_opencode_concurrency())
         oc_plan = oc_totals["plan"]
+        oc_local_build = _resolve_local_build_model_from_oc_info(oc_info_dict, oc_status_res)
 
         allocation: Optional[dict] = None
         channel_a_tasks: List[Dict[str, Any]] = []
@@ -1476,6 +1542,7 @@ class OrchestratorClient:
                 max_concurrency=oc_max_conc,
                 plan=oc_plan,
                 opencode_model=clean_oc_model,
+                local_build_model=oc_local_build,
             )
             if opencode_ready
             else None
@@ -1592,6 +1659,7 @@ class OrchestratorClient:
             "opencode_disabled": opencode_disabled,
             "opencode_max_concurrency": oc_max_conc,
             "opencode_plan": oc_plan,
+            "opencode_local_build_model": oc_local_build,
             "target_opencode_share": float(eff_opencode_share),
             "opencode_share": (oc_status_res.get("opencode_share") or {}) if isinstance(oc_status_res, dict) else {},
             "opencode_status": oc_status_res if isinstance(oc_status_res, dict) else {},
@@ -3003,6 +3071,9 @@ def main():
             print(f"Queue Depth:    {res.get('queue_depth', metrics.get('jobs_queued', 0))}")
             print(f"Lock Busy:      {oc.get('lock_busy', False)}")
             print(f"Models:         {totals['model_count']} curated | {disc_count} discovered")
+            local_build = _resolve_local_build_model_from_oc_info(oc, res)
+            if local_build:
+                print(f"Local Build: {local_build} ($0.00 token-saving priority for builder/implement)")
             print(f"Share Target:   {_to_pct(share.get('target_share', DEFAULT_OPENCODE_TARGET_SHARE))}% (current {_to_pct(share.get('current_share', 0.0))}%)")
             print(
                 f"Jobs:           total={metrics.get('jobs_total', 0)} | queued={metrics.get('jobs_queued', 0)} | "
